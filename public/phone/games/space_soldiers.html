@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Yeoh Holla Space Soldiers</title>
+<style>
+  :root { --bg:#050912; --edge:#14304a; --cyan:#00d4ff; --gold:#ffc83d; --text:#e8eefc; --dim:#7f8bab; --red:#ff5c6c; --green:#35f0a3; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:radial-gradient(ellipse at center,#0a1a30 0%,#03060d 75%); color:var(--text);
+               font-family:"Segoe UI",Roboto,Arial,sans-serif; overflow:hidden; user-select:none; touch-action:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #hud { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .chip { background:rgba(12,20,36,.85); border:1px solid var(--edge); border-radius:12px; padding:6px 14px; min-width:92px; text-align:center; }
+  .chip small { display:block; font-size:10px; letter-spacing:1.5px; color:var(--dim); font-weight:700; }
+  .chip b { font-size:20px; color:var(--cyan); }
+  .chip.gold b { color:var(--gold); }
+  .btn-mini { cursor:pointer; }
+  .btn-mini:hover { border-color:var(--cyan); }
+  #stage { position:relative; }
+  canvas { display:block; border-radius:14px; box-shadow:0 0 40px rgba(0,212,255,.25), 0 0 0 2px #0a6f8a; background:#050912; }
+  .overlay { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+             background:rgba(3,7,15,.82); border-radius:14px; text-align:center; padding:16px; }
+  h1 { font-size:clamp(22px,5vw,38px); letter-spacing:3px; color:var(--cyan); text-shadow:0 0 22px rgba(0,212,255,.8); }
+  p { color:var(--dim); font-size:14px; line-height:1.5; max-width:420px; }
+  p b { color:var(--gold); }
+  button { font:inherit; font-weight:700; letter-spacing:1px; color:#021018; background:var(--cyan); border:2px solid var(--cyan);
+           border-radius:12px; padding:10px 22px; cursor:pointer; transition:.15s; }
+  button:hover { background:var(--gold); border-color:var(--gold); box-shadow:0 0 18px rgba(255,200,61,.6); }
+  .howto { text-align:left; color:var(--text); font-size:14px; line-height:1.55; max-width:440px; }
+  .howto h3 { color:var(--gold); margin:10px 0 2px; letter-spacing:1.5px; font-size:13px; }
+  .howto ul { margin-left:20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .ghost { background:transparent; color:var(--cyan); }
+</style>
+<style id="yh-fix">
+#app{gap:6px !important}
+#hud{flex-wrap:wrap !important;gap:6px !important}
+.chip{min-width:0 !important;padding:4px 10px !important}
+.chip small{font-size:9px !important;white-space:nowrap}
+.chip b{font-size:clamp(14px,2.6vh,20px) !important}
+.overlay{overflow:auto !important;justify-content:safe center !important;padding:10px !important;gap:8px !important}
+.overlay h1{font-size:clamp(18px,4vh,32px) !important;line-height:1.15 !important;letter-spacing:2px !important;overflow-wrap:anywhere}
+.overlay h2{font-size:clamp(16px,3.4vh,26px) !important}
+.overlay p{font-size:clamp(11px,1.9vh,14px) !important;max-width:94% !important;line-height:1.4 !important}
+.overlay button{padding:8px 16px !important}
+@media (max-height:560px){.chip small{display:none !important}.chip{padding:2px 8px !important}#hud{gap:4px !important}.chip b{font-size:13px !important}}
+</style><style>@media (max-width:640px){.chip{padding:3px 9px !important}.chip small{font-size:8px !important}.chip b{font-size:15px !important}#hud{gap:5px !important}}</style></head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="chip"><small>PLAYER</small><b style="font-size:15px">YEOH HOLLA</b></div>
+    <div class="chip"><small>SCORE</small><b id="score">0</b></div>
+    <div class="chip gold"><small>BEST</small><b id="best">0</b></div>
+    <div class="chip"><small id="aLabel">LIVES</small><b id="aVal">3</b></div>
+    <div class="chip btn-mini" id="btnSound"><small>SOUND (M)</small><b id="sndTxt">ON</b></div>
+    <div class="chip btn-mini" id="btnPause"><small>PAUSE (P)</small><b>&#10074;&#10074;</b></div>
+    <div class="chip btn-mini" id="btnHelp"><small>HOW TO (I)</small><b>?</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="480" height="640"></canvas>
+    <div class="overlay" id="ovMenu"><h1>Yeoh Holla Space Soldiers</h1><p>Your ship fires by itself with real gun sounds. Move with <b>Left / Right</b> (or A / D), or drag with the mouse or finger. Do not let enemies reach the bottom. Green <b>R</b> gives rapid fire. P pauses, M mutes.</p><div class="row"><button id="btnStart">START (Enter)</button><button id="btnHelp2" class="ghost">HOW TO PLAY (I)</button></div></div>
+    <div class="overlay" id="ovOver"><h1 id="overTitle">GAME OVER</h1><p id="overText"></p><button id="btnAgain">PLAY AGAIN (Enter)</button></div>
+    <div class="overlay" id="ovPause"><h1>PAUSED</h1><p>Press P to continue.</p><div class="row"><button id="btnResume">RESUME</button><button id="btnHelp3" class="ghost">HOW TO PLAY</button></div></div>
+    <div class="overlay" id="ovHelp" style="overflow:auto"><h1>HOW TO PLAY</h1><div class="howto"><h3>GOAL</h3>Shoot the enemy craft before they reach the bottom or hit you. You have 3 lives.
+<h3>CONTROLS</h3><ul><li>Left / Right arrows or A / D: move your ship</li><li>Mouse or finger: drag to move</li><li>Your guns fire by themselves</li><li>P or the PAUSE button: pause. M: sound on or off</li></ul>
+<h3>TIPS</h3><ul><li>The green R gives rapid fire for 8 seconds</li><li>Gold enemies need 2 hits</li><li>Every 12 kills the level goes up and they get faster</li></ul></div><button id="btnCloseHelp">CLOSE (I)</button></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+let state = 'menu', sfxOn = true, best = 0, score = 0, last = 0;
+const BEST_KEY = 'yh_best_' + document.title;
+try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) {}
+$('best').textContent = best;
+let AC = null, master = null, NB = null;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination); }
+    catch (e) { return null; }
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, d, type, vol, slideTo, when) {
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + d);
+  g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function beep(f, d, type, vol) { tone(f, d, type, vol); }
+function noiseBuf() {
+  if (!NB) { const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; NB = b; }
+  return NB;
+}
+function nburst(dur, vol, type, freq, q, when) {          // a short burst of filtered noise: shots, booms, screeches
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); f.type = type || 'bandpass'; f.frequency.value = freq || 1000; f.Q.value = q || 1;
+  g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
+}
+function osc(type, freq, lowpass) {                         // a sound that keeps playing (engine, hum)
+  if (!audio()) return null;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = 0;
+  if (lowpass) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; o.connect(f); f.connect(g); } else o.connect(g);
+  g.connect(master); o.start(); return { o, g };
+}
+function noiseLoop(type, freq, q) {                         // wind, crowd
+  if (!audio()) return null;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(master); s.start(); return { s, f, g };
+}
+function setLoop(h, gain, freq) {
+  if (!h || !AC) return;
+  h.g.gain.setTargetAtTime(gain, AC.currentTime, 0.08);
+  if (freq !== undefined) (h.o || h.f).frequency.setTargetAtTime(freq, AC.currentTime, 0.08);
+}
+function say(text, pitch, rate) {                           // a voice from the computer (works offline)
+  if (!sfxOn) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.pitch = pitch || 1; u.rate = rate || 1; u.volume = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function loopStopAll() { try { speechSynthesis.cancel(); } catch (e) {} }          // the looping sounds go quiet by themselves when the game is not playing
+
+function setScore(s) {
+  score = s; $('score').textContent = s;
+  if (s > best) { best = s; $('best').textContent = best; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+}
+function setAux(label, val) { $('aLabel').textContent = label; $('aVal').textContent = val; }
+function show(id, on) { $(id).style.display = on ? 'flex' : 'none'; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function hit(a, b) { return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h; }
+const keys = {};
+const G = {};
+let ship, bullets, enemies, ebullets, parts, stars, powers, lives, level, spawnT, fireT, rapid, kills, invuln, targetX, hum;
+function poly(c, pts) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); }
+const snd = {
+  gun()      { nburst(0.05, 0.10, 'highpass', 2600, 1); tone(760, 0.07, 'sawtooth', 0.03, 170); },
+  enemyGun() { tone(190, 0.14, 'square', 0.025, 80); },
+  boom()     { nburst(0.4, 0.28, 'lowpass', 520, 1); tone(130, 0.35, 'sine', 0.12, 32); },
+  big()      { nburst(0.8, 0.5, 'lowpass', 420, 1); tone(95, 0.7, 'sawtooth', 0.08, 28); nburst(0.25, 0.2, 'highpass', 1800, 1, 0.05); },
+  power()    { [660, 880, 1320].forEach((f, i) => tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); },
+  level()    { [330, 440, 550, 660].forEach((f, i) => tone(f, 0.14, 'square', 0.04, null, i * 0.08)); },
+};
+G.reset = function () {
+  ship = { x: W / 2, y: H - 60, w: 34, h: 34 };
+  bullets = []; enemies = []; ebullets = []; parts = []; powers = [];
+  lives = 3; level = 1; spawnT = 0.5; fireT = 0; rapid = 0; kills = 0; invuln = 0; targetX = null;
+  stars = []; for (let i = 0; i < 110; i++) stars.push({ x: rnd(-1, 1) * W, y: rnd(-1, 1) * H, z: rnd(0.05, 1) });
+  setAux('LIVES', lives);
+};
+G.sound = function (on) {
+  if (!hum && on && audio()) hum = osc('sawtooth', 52, 180);
+  setLoop(hum, on ? 0.03 : 0);
+};
+G.pointer = function (p) { targetX = p.x; };
+function boom(x, y, color, n) { for (let i = 0; i < (n || 14); i++) parts.push({ x, y, vx: rnd(-170, 170), vy: rnd(-170, 170), life: rnd(0.3, 0.8), c: color }); }
+G.update = function (dt) {
+  const sp = 330;
+  if (keys.ArrowLeft || keys.KeyA) { ship.x -= sp * dt; targetX = null; }
+  if (keys.ArrowRight || keys.KeyD) { ship.x += sp * dt; targetX = null; }
+  if (targetX !== null) ship.x += (targetX - ship.x) * Math.min(1, dt * 14);
+  ship.x = Math.max(20, Math.min(W - 20, ship.x));
+  if (invuln > 0) invuln -= dt;
+  if (rapid > 0) rapid -= dt;
+  fireT -= dt;
+  if (fireT <= 0) {                                       // the ship fires by itself
+    bullets.push({ x: ship.x, y: ship.y - 22, w: 4, h: 14 });
+    if (rapid > 0) { bullets.push({ x: ship.x - 13, y: ship.y - 12, w: 4, h: 14 }); bullets.push({ x: ship.x + 13, y: ship.y - 12, w: 4, h: 14 }); }
+    fireT = rapid > 0 ? 0.15 : 0.28; snd.gun();
+  }
+  spawnT -= dt;
+  if (spawnT <= 0) {
+    const e = { x: rnd(30, W - 30), y: -30, w: 34, h: 30, hp: level >= 4 && Math.random() < 0.3 ? 2 : 1,
+                ph: rnd(0, 6.28), amp: rnd(20, 70), vy: 60 + level * 9, shoot: rnd(1, 3) };
+    e.x0 = e.x; enemies.push(e); spawnT = Math.max(0.35, 1.1 - level * 0.07);
+  }
+  bullets.forEach(b => b.y -= 540 * dt); bullets = bullets.filter(b => b.y > -20);
+  enemies.forEach(e => {
+    e.y += e.vy * dt; e.ph += dt * 2; e.x = e.x0 + Math.sin(e.ph) * e.amp; e.shoot -= dt;
+    if (e.shoot <= 0 && e.y > 0 && e.y < H * 0.6) { ebullets.push({ x: e.x, y: e.y + 16, w: 6, h: 12 }); snd.enemyGun(); e.shoot = rnd(1.5, 3.2) - Math.min(1, level * 0.08); }
+  });
+  ebullets.forEach(b => b.y += (220 + level * 12) * dt); ebullets = ebullets.filter(b => b.y < H + 20);
+  powers.forEach(p => p.y += 110 * dt); powers = powers.filter(p => p.y < H + 20);
+  for (const b of bullets) for (const e of enemies) {
+    if (!b.dead && !e.dead && hit(b, e)) {
+      b.dead = true; e.hp--; nburst(0.05, 0.12, 'bandpass', 1800, 2);
+      if (e.hp <= 0) {
+        e.dead = true; boom(e.x, e.y, '#ff8a4a', 18); setScore(score + 10 * level); kills++; snd.boom();
+        if (Math.random() < 0.12) powers.push({ x: e.x, y: e.y, w: 22, h: 22 });
+        if (kills % 12 === 0) { level++; snd.level(); }
+      }
+    }
+  }
+  bullets = bullets.filter(b => !b.dead); enemies = enemies.filter(e => !e.dead);
+  const hurt = () => {
+    if (invuln > 0) return;
+    lives--; invuln = 1.6; setAux('LIVES', Math.max(0, lives)); boom(ship.x, ship.y, '#00d4ff', 30); snd.big();
+    if (lives <= 0) endGame('MISSION OVER', 'Score: ' + score + '   Level reached: ' + level);
+  };
+  for (const e of enemies) { if (hit(e, ship)) { e.dead = true; boom(e.x, e.y, '#ffc83d'); hurt(); } if (e.y > H + 20) { e.dead = true; hurt(); } }
+  for (const b of ebullets) if (hit(b, ship)) { b.dead = true; hurt(); }
+  for (const p of powers) if (hit(p, ship)) { p.dead = true; rapid = 8; snd.power(); }
+  enemies = enemies.filter(e => !e.dead); ebullets = ebullets.filter(b => !b.dead); powers = powers.filter(p => !p.dead);
+  parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }); parts = parts.filter(p => p.life > 0);
+  stars.forEach(s => { s.z -= dt * (0.25 + level * 0.02); if (s.z <= 0.03) { s.z = 1; s.x = rnd(-1, 1) * W; s.y = rnd(-1, 1) * H; } });
+};
+function drawShip(c, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(10, 26, 20, 5, 0, 0, 7); c.fill();
+  const fl = 8 + Math.random() * 8;                       // engine flames
+  c.fillStyle = '#ff9a3c'; poly(c, [[-9, 14], [-5, 14], [-7, 14 + fl]]); poly(c, [[5, 14], [9, 14], [7, 14 + fl]]);
+  c.fillStyle = '#fff3b0'; poly(c, [[-8, 14], [-6, 14], [-7, 14 + fl * .5]]); poly(c, [[6, 14], [8, 14], [7, 14 + fl * .5]]);
+  c.fillStyle = '#0a6f8a'; poly(c, [[0, -24], [22, 18], [0, 10]]);                 // dark side
+  c.fillStyle = '#00b4dc'; poly(c, [[0, -24], [-22, 18], [0, 10]]);                // lit side
+  c.fillStyle = '#7cf0ff'; poly(c, [[0, -24], [-7, 8], [0, 12], [7, 8]]);          // centre ridge
+  c.fillStyle = '#054a5e'; poly(c, [[-22, 18], [-26, 22], [-14, 16]]); poly(c, [[22, 18], [26, 22], [14, 16]]);
+  const g = c.createRadialGradient(-2, -4, 1, 0, -2, 8); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#2a7fb0');
+  c.fillStyle = g; c.beginPath(); c.ellipse(0, -2, 5, 8, 0, 0, 7); c.fill();       // cockpit
+  c.restore();
+}
+function drawEnemy(c, e) {
+  const s = 0.75 + 0.5 * Math.max(0, Math.min(1, e.y / H)), tough = e.hp > 1;
+  const L = tough ? '#ffe27a' : '#ff8a96', M = tough ? '#ffc83d' : '#ff5c6c', D = tough ? '#a87400' : '#8a1f2c';
+  c.save(); c.translate(e.x, e.y); c.scale(s, s);
+  c.fillStyle = D; poly(c, [[16, -8], [28, -16], [20, 4]]); poly(c, [[-16, -8], [-28, -16], [-20, 4]]);
+  c.fillStyle = D; poly(c, [[0, 18], [18, -8], [0, -2]]);
+  c.fillStyle = M; poly(c, [[0, 18], [-18, -8], [0, -2]]);
+  c.fillStyle = L; poly(c, [[-18, -8], [18, -8], [0, -2]]);
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -4, 3.5, 0, 7); c.fill();
+  c.fillStyle = '#050912'; c.beginPath(); c.arc(0, -3, 1.8, 0, 7); c.fill();
+  c.restore();
+}
+G.draw = function (c) {
+  const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#03060f'); bg.addColorStop(1, '#0b1a38'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  const neb = c.createRadialGradient(W * .7, H * .3, 5, W * .7, H * .3, 220); neb.addColorStop(0, 'rgba(120,60,200,.22)'); neb.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = neb; c.fillRect(0, 0, W, H);
+  stars.forEach(s => {                                    // stars fly towards you
+    const k = 0.16 / s.z, k0 = 0.16 / (s.z + 0.04), x = W / 2 + s.x * k, y = H / 2 + s.y * k;
+    c.strokeStyle = 'rgba(190,225,255,' + Math.min(1, 1.1 - s.z) + ')'; c.lineWidth = (1.05 - s.z) * 2;
+    c.beginPath(); c.moveTo(W / 2 + s.x * k0, H / 2 + s.y * k0); c.lineTo(x, y); c.stroke();
+  });
+  bullets.forEach(b => { c.shadowColor = '#7cf0ff'; c.shadowBlur = 10; c.fillStyle = '#e8fbff'; c.fillRect(b.x - 2, b.y - 7, 4, 14); }); c.shadowBlur = 0;
+  ebullets.forEach(b => { c.shadowColor = '#ff5c6c'; c.shadowBlur = 10; c.fillStyle = '#ff9aa4'; c.beginPath(); c.arc(b.x, b.y, 4, 0, 7); c.fill(); }); c.shadowBlur = 0;
+  enemies.forEach(e => drawEnemy(c, e));
+  powers.forEach(p => {
+    const g = c.createRadialGradient(p.x - 3, p.y - 3, 1, p.x, p.y, 12); g.addColorStop(0, '#d8fff0'); g.addColorStop(1, '#10a070');
+    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, 11, 0, 7); c.fill();
+    c.fillStyle = '#021018'; c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.fillText('R', p.x, p.y + 5);
+  });
+  if (!(invuln > 0 && Math.floor(invuln * 12) % 2 === 0)) drawShip(c, ship.x, ship.y, 1.1);
+  parts.forEach(p => { c.globalAlpha = Math.max(0, p.life * 1.5); c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, 3, 0, 7); c.fill(); }); c.globalAlpha = 1;
+  c.fillStyle = '#7f8bab'; c.font = '12px Arial'; c.textAlign = 'left'; c.fillText('LEVEL ' + level + (rapid > 0 ? '   RAPID FIRE' : ''), 10, 18);
+};
+
+function startGame() { show('ovMenu', false); show('ovOver', false); show('ovPause', false); setScore(0); G.reset(); if (G.begin) G.begin(); state = 'playing'; last = performance.now(); }
+function endGame(title, text) {
+  loopStopAll(); state = 'over'; $('overTitle').textContent = title || 'GAME OVER';
+  $('overText').textContent = text || ('Score: ' + score); show('ovOver', true);
+}
+function pauseToggle() {
+  if (state === 'playing') { state = 'paused'; show('ovPause', true); loopStopAll(); }
+  else if (state === 'paused') { state = 'playing'; show('ovPause', false); last = performance.now(); if (G.resume) G.resume(); }
+}
+let helpOpen = false;
+function openHelp() { if (state === 'playing') pauseToggle(); helpOpen = true; show('ovHelp', true); }
+function closeHelp() { helpOpen = false; show('ovHelp', false); }
+function toggleHelp() { helpOpen ? closeHelp() : openHelp(); }
+function toggleSound() { sfxOn = !sfxOn; $('sndTxt').textContent = sfxOn ? 'ON' : 'OFF'; if (!sfxOn) loopStopAll(); else if (state === 'playing' && G.resume) G.resume(); }
+addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;       // typing a team name must not pause or start the game
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'KeyP') pauseToggle();
+  else if (e.code === 'KeyM') toggleSound();
+  else if (e.code === 'KeyI') toggleHelp();
+  else if (e.code === 'Escape' && helpOpen) closeHelp();
+  else if (e.code === 'Enter' && !helpOpen && (state === 'menu' || state === 'over')) startGame();
+  else if (e.code === 'Escape' && state === 'playing') pauseToggle();
+  if (G.keydown) G.keydown(e);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+function gpos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+let down = false;
+cv.addEventListener('pointerdown', e => { down = true; if (G.pointer) G.pointer(gpos(e), 'down'); });
+cv.addEventListener('pointermove', e => { if (G.pointer) G.pointer(gpos(e), down ? 'drag' : 'move'); });
+addEventListener('pointerup', e => { if (down && G.pointer) G.pointer(gpos(e), 'up'); down = false; });
+function resize() {
+  const s = Math.min((innerWidth - 20) / W, (innerHeight - ((document.getElementById('hud') || {}).offsetHeight || 56) - 22) / H);
+  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
+}
+addEventListener('resize', resize);
+function frame(t) {
+  const dt = Math.max(0, Math.min(0.05, (t - last) / 1000 || 0)); last = t;
+  if (state === 'playing') G.update(dt);
+  if (G.sound) G.sound(state === 'playing' && sfxOn);
+  G.draw(ctx);
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pauseToggle(); });
+$('btnStart').onclick = startGame; $('btnAgain').onclick = startGame; $('btnResume').onclick = pauseToggle; $('btnSound').onclick = toggleSound;
+$('btnPause').onclick = pauseToggle; $('btnHelp').onclick = toggleHelp; $('btnHelp2').onclick = openHelp; $('btnHelp3').onclick = openHelp; $('btnCloseHelp').onclick = closeHelp;
+resize(); G.reset(); show('ovMenu', true);
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+<script id="yh-fix-js">
+(function () {
+  function fullscreen() {
+    if (window.parent && window.parent !== window) { window.parent.postMessage({yhFullscreen: true}, "*"); return; }
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
+  }
+  var hud = document.getElementById("hud");
+  if (hud && !document.getElementById("btnFull")) {
+    var c = document.createElement("div"); c.className = "chip btn-mini"; c.id = "btnFull";
+    c.innerHTML = "<small>FULL SCREEN</small><b>&#9974;</b>"; c.onclick = function () { fullscreen(); }; hud.appendChild(c);
+  }
+  function closeGame() {
+    try { var pd = parent.document; var f = pd.getElementById("gframe"); f.classList.remove("gfull"); f.style.display = "none"; pd.getElementById("gmsg").style.display = "block"; f.src = "about:blank"; }
+    catch (x) { try { window.close(); } catch (y) {} }
+  }
+  if (hud && !document.getElementById("btnClose")) {
+    var k = document.createElement("div"); k.className = "chip btn-mini"; k.id = "btnClose"; k.style.borderColor = "#ff5c6c";
+    k.innerHTML = "<small>CLOSE GAME</small><b style='color:#ff5c6c'>&#10006;</b>"; k.onclick = closeGame; hud.appendChild(k);
+  }
+  function overlayShown(btn) {
+    var ov = btn.closest(".overlay, #ov, .ov"); if (!ov) return btn.offsetParent !== null;
+    var cs = getComputedStyle(ov); return ov.classList.contains("show") || (cs.display !== "none" && cs.visibility !== "hidden" && ov.offsetParent !== null && ov.id !== "ovHelp");
+  }
+  function pressEnter() {
+    var ids = ["btnAgain", "btnStart", "btnNext", "btnResume"];
+    for (var i = 0; i < ids.length; i++) {
+      var b = document.getElementById(ids[i]);
+      if (b && b.offsetParent !== null && overlayShown(b)) { b.click(); return true; }
+    }
+    return false;
+  }
+  addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.code !== "Enter" && e.code !== "NumpadEnter") return;
+    var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA") return;
+    var help = document.getElementById("ovHelp"); if (help && help.classList.contains("show")) return;
+    if (e.__yhDone) return;
+    if (pressEnter()) { e.__yhDone = true; e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  addEventListener("message", function (e) { if (e.data && e.data.yhEnter) pressEnter(); });
+  function grab() { try { window.focus(); document.body.tabIndex = -1; document.body.focus({preventScroll: true}); } catch (x) {} }
+  grab(); setTimeout(grab, 250); setTimeout(grab, 900);
+  addEventListener("mousedown", grab); addEventListener("touchstart", grab); addEventListener("pointerdown", grab, true); setInterval(function () { if (!document.hasFocus()) grab(); }, 1000);
+  addEventListener("resize", function () { setTimeout(function () { try { resize(); } catch (x) {} }, 60); });
+})();
+</script></body>
+</html>

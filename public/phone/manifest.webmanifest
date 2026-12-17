@@ -1,0 +1,37 @@
+{
+  "id": "/phone/",
+  "name": "Yeoh Holla AI",
+  "short_name": "Yeoh Holla",
+  "description": "A personal AI assistant made in Malawi: chat, quiz, games, studio, notes, pictures and photos.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050A14",
+  "theme_color": "#050A14",
+  "categories": [
+    "productivity",
+    "education",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

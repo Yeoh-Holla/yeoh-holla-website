@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yeoh Holla AI - download for computer or phone</title>
+<meta name="description" content="Yeoh Holla AI is a personal AI assistant made in Malawi. Chat, voice, quiz, debate, class recorder, Bible, games and more. Choose the computer version or the phone version.">
+<link rel="icon" href="img/favicon.png">
+<style>
+:root{--bg:#050A14;--cy:#00F0FF;--bl:#0077FF;--go:#FFB800;--gr:#10E58A;--tx:#E6F4FF;--mu:#7FA3C4;--card:rgba(8,24,52,.78);--bd:rgba(0,240,255,.3)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#0a2a4d 0,#050A14 60%);color:var(--tx);font-family:"Segoe UI",system-ui,Arial,sans-serif;line-height:1.5;padding:28px 16px 60px}
+.wrap{max-width:1000px;margin:0 auto}
+header{text-align:center;margin-bottom:26px}
+header img{width:92px;height:92px;filter:drop-shadow(0 0 18px rgba(0,240,255,.6))}
+h1{font-size:clamp(28px,6vw,44px);letter-spacing:6px;color:var(--cy);margin-top:6px;text-shadow:0 0 24px rgba(0,240,255,.5)}
+header p{color:var(--mu);max-width:640px;margin:8px auto 0}
+.sig{font-family:"Brush Script MT","Segoe Script",cursive;font-size:26px;margin-top:6px}.sig small{display:block;font:600 11px "Segoe UI";letter-spacing:4px;color:var(--cy)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.card{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:22px;box-shadow:inset 0 0 30px rgba(0,119,255,.12),0 0 26px rgba(0,119,255,.12)}
+.card h2{letter-spacing:4px;font-size:20px;color:var(--cy);display:flex;align-items:center;gap:10px}
+.card h2 span{font-size:30px}
+.card ul{list-style:none;margin:14px 0 18px}.card li{padding:5px 0 5px 24px;position:relative;color:#c9dcf0}.card li:before{content:"✓";position:absolute;left:0;color:var(--gr);font-weight:800}
+.btn{display:block;text-align:center;text-decoration:none;font-weight:800;letter-spacing:1.5px;padding:15px 18px;border-radius:14px;margin-top:10px;border:1px solid var(--cy);color:var(--cy);background:rgba(0,240,255,.07)}
+.btn.p{background:linear-gradient(90deg,#0077ff,#00c8ff);color:#02101c;border-color:#00c8ff}
+.btn.off{opacity:.45;pointer-events:none}
+.note{font-size:13px;color:var(--mu);margin-top:10px}
+.steps{margin-top:24px}.steps h3{color:var(--go);letter-spacing:3px;font-size:14px;margin-bottom:8px}
+.steps ol{padding-left:20px;color:#c9dcf0}.steps li{margin:4px 0}
+.feat{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}.feat span{border:1px solid var(--bd);border-radius:20px;padding:6px 14px;font-size:13px;color:var(--cy);background:rgba(0,240,255,.05)}
+footer{text-align:center;color:var(--mu);font-size:13px;margin-top:34px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="img/logo.png" alt="Yeoh Holla AI logo">
+  <h1>YEOH HOLLA AI</h1>
+  <p>A personal AI assistant made in Malawi. Same features on your computer and on your phone. Choose yours.</p>
+  <div class="sig">Yeoh Holla<small>AI ASSISTANT</small></div>
+</header>
+
+<div class="grid">
+  <div class="card" id="pc">
+    <h2><span>💻</span> COMPUTER</h2>
+    <ul>
+      <li>Windows 10 and 11</li>
+      <li>Installs everything it needs: no Python, no keys</li>
+      <li>Online brain AND offline brain (works with no internet)</li>
+      <li>Chat, voice, hands-free "Yeoh Holla", Quiz, Debate</li>
+      <li>Class recorder, Cleaner, Files, Studio, Bible, 7 games</li>
+    </ul>
+    <a class="btn p" id="dlWin" href="#">DOWNLOAD FOR WINDOWS</a>
+    <a class="btn" id="dlZip" href="#" style="display:none">DOWNLOAD THE ZIP VERSION</a>
+    <div class="note">After downloading, double-click <b>Yeoh_Holla_AI_Setup.exe</b>. If Windows shows "Windows protected your PC", press <b>More info</b>, then <b>Run anyway</b> (the app is new and not yet signed).</div>
+  </div>
+
+  <div class="card" id="phone">
+    <h2><span>📱</span> PHONE</h2>
+    <ul>
+      <li>Android and iPhone</li>
+      <li>Same pages: Chat, Quiz, Debate, Class, Files, Alarms, Events, Bible, Games</li>
+      <li>Online brain included. Offline brain on phones that support it</li>
+      <li>Opens fast and keeps working with weak internet</li>
+      <li>Your data stays on your phone</li>
+    </ul>
+    <a class="btn p" href="phone/">INSTALL THE PHONE APP</a>
+    <a class="btn" id="dlApk" href="#" style="display:none">DOWNLOAD THE APK FILE (Android)</a>
+    <div class="note"><b>Android (Chrome):</b> open the link above, then tap the <b>⋮</b> menu and choose <b>Install app</b>, or press <b>INSTALL THE APP</b> on the home page. It then sits on your home screen with the YH logo and opens like a real app, with no browser bar.<br><b>iPhone (Safari):</b> open the link, tap <b>Share</b>, then <b>Add to Home Screen</b>.</div>
+  </div>
+</div>
+
+<div class="feat"><span>Chat</span><span>Voice</span><span>Quiz</span><span>Debate</span><span>Notes</span><span>Files</span><span>Class recorder</span><span>Cleaner</span><span>Studio</span><span>Games</span><span>Alarms</span><span>Events</span><span>Brain</span><span>Guide</span><span>Bible (English and Chichewa)</span></div>
+
+<div class="steps card" style="margin-top:22px">
+  <h3>HOW TO INSTALL ON ANDROID FROM THE APK</h3>
+  <ol><li>Download the APK on your phone.</li><li>Open it. If Android asks, allow "Install unknown apps" for your browser or Files app.</li><li>Press Install, then open Yeoh Holla AI.</li></ol>
+</div>
+
+<footer>Made in Malawi by Yeoh Holla. Chat messages go to the online brain only when you use it. No account needed.</footer>
+</div>
+<script src="site.js"></script>
+<script>
+/* download links come from site.js (written by Set_Worker_Address / by you); a missing link greys the button */
+var D=(window.YH_SITE&&window.YH_SITE.downloads)||{};
+function wire(id,url,msg){var a=document.getElementById(id);if(!a)return;if(url){a.href=url;a.style.display=''}else if(msg){a.href='#';a.onclick=function(e){e.preventDefault();alert(msg)}}}
+wire('dlWin',D.windows,'The Windows installer is being prepared. Please come back soon.');wire('dlApk',D.android,'');
+if(D.zip){var z=document.getElementById('dlZip');z.href=D.zip;z.style.display=''}
+</script>
+</body>
+</html>

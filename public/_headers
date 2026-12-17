@@ -1,0 +1,12 @@
+/index.html
+  Cache-Control: no-cache
+/site.js
+  Cache-Control: no-cache
+/phone/sw.js
+  Cache-Control: no-cache
+/phone/index.html
+  Cache-Control: no-cache
+/phone/config.js
+  Cache-Control: no-cache
+/phone/manifest.webmanifest
+  Content-Type: application/manifest+json

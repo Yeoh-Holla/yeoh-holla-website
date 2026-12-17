@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Yeoh Holla Street Racer</title>
+<style>
+  :root { --bg:#050912; --edge:#14304a; --cyan:#00d4ff; --gold:#ffc83d; --text:#e8eefc; --dim:#7f8bab; --red:#ff5c6c; --green:#35f0a3; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:radial-gradient(ellipse at center,#0a1a30 0%,#03060d 75%); color:var(--text);
+               font-family:"Segoe UI",Roboto,Arial,sans-serif; overflow:hidden; user-select:none; touch-action:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #hud { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .chip { background:rgba(12,20,36,.85); border:1px solid var(--edge); border-radius:12px; padding:6px 14px; min-width:92px; text-align:center; }
+  .chip small { display:block; font-size:10px; letter-spacing:1.5px; color:var(--dim); font-weight:700; }
+  .chip b { font-size:20px; color:var(--cyan); }
+  .chip.gold b { color:var(--gold); }
+  .btn-mini { cursor:pointer; }
+  .btn-mini:hover { border-color:var(--cyan); }
+  #stage { position:relative; }
+  canvas { display:block; border-radius:14px; box-shadow:0 0 40px rgba(0,212,255,.25), 0 0 0 2px #0a6f8a; background:#050912; }
+  .overlay { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+             background:rgba(3,7,15,.82); border-radius:14px; text-align:center; padding:16px; }
+  h1 { font-size:clamp(22px,5vw,38px); letter-spacing:3px; color:var(--cyan); text-shadow:0 0 22px rgba(0,212,255,.8); }
+  p { color:var(--dim); font-size:14px; line-height:1.5; max-width:420px; }
+  p b { color:var(--gold); }
+  button { font:inherit; font-weight:700; letter-spacing:1px; color:#021018; background:var(--cyan); border:2px solid var(--cyan);
+           border-radius:12px; padding:10px 22px; cursor:pointer; transition:.15s; }
+  button:hover { background:var(--gold); border-color:var(--gold); box-shadow:0 0 18px rgba(255,200,61,.6); }
+  .howto { text-align:left; color:var(--text); font-size:14px; line-height:1.55; max-width:440px; }
+  .howto h3 { color:var(--gold); margin:10px 0 2px; letter-spacing:1.5px; font-size:13px; }
+  .howto ul { margin-left:20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .ghost { background:transparent; color:var(--cyan); }
+</style>
+<style id="yh-fix">
+#app{gap:6px !important}
+#hud{flex-wrap:wrap !important;gap:6px !important}
+.chip{min-width:0 !important;padding:4px 10px !important}
+.chip small{font-size:9px !important;white-space:nowrap}
+.chip b{font-size:clamp(14px,2.6vh,20px) !important}
+.overlay{overflow:auto !important;justify-content:safe center !important;padding:10px !important;gap:8px !important}
+.overlay h1{font-size:clamp(18px,4vh,32px) !important;line-height:1.15 !important;letter-spacing:2px !important;overflow-wrap:anywhere}
+.overlay h2{font-size:clamp(16px,3.4vh,26px) !important}
+.overlay p{font-size:clamp(11px,1.9vh,14px) !important;max-width:94% !important;line-height:1.4 !important}
+.overlay button{padding:8px 16px !important}
+@media (max-height:560px){.chip small{display:none !important}.chip{padding:2px 8px !important}#hud{gap:4px !important}.chip b{font-size:13px !important}}
+</style><style>@media (max-width:640px){.chip{padding:3px 9px !important}.chip small{font-size:8px !important}.chip b{font-size:15px !important}#hud{gap:5px !important}}</style></head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="chip"><small>PLAYER</small><b style="font-size:15px">YEOH HOLLA</b></div>
+    <div class="chip"><small>SCORE</small><b id="score">0</b></div>
+    <div class="chip gold"><small>BEST</small><b id="best">0</b></div>
+    <div class="chip"><small id="aLabel">LIVES</small><b id="aVal">3</b></div>
+    <div class="chip btn-mini" id="btnSound"><small>SOUND (M)</small><b id="sndTxt">ON</b></div>
+    <div class="chip btn-mini" id="btnPause"><small>PAUSE (P)</small><b>&#10074;&#10074;</b></div>
+    <div class="chip btn-mini" id="btnHelp"><small>HOW TO (I)</small><b>?</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="400" height="640"></canvas>
+    <div class="overlay" id="ovMenu"><h1>Yeoh Holla Street Racer</h1><p>Change lane with <b>Left / Right</b> (or A / D), or tap the left or right side of the road. Hold <b>GAS</b> (Up / W) to go faster and <b>BRAKE</b> (Down / S) to slow down. The game ends only when <b>YOU</b> hit something: a car, a person, a tree, a traffic pole, a barrier or cones. Cars that come up behind you can never end it. Press <b>H</b> for the horn and collect the gold coins.</p><div class="row"><button id="btnStart">START (Enter)</button><button id="btnHelp2" class="ghost">HOW TO PLAY (I)</button></div></div>
+    <div class="overlay" id="ovOver"><h1 id="overTitle">GAME OVER</h1><p id="overText"></p><button id="btnAgain">PLAY AGAIN (Enter)</button></div>
+    <div class="overlay" id="ovPause"><h1>PAUSED</h1><p>Press P to continue.</p><div class="row"><button id="btnResume">RESUME</button><button id="btnHelp3" class="ghost">HOW TO PLAY</button></div></div>
+    <div class="overlay" id="ovHelp" style="overflow:auto"><h1>HOW TO PLAY</h1><div class="howto"><h3>GOAL</h3>Drive as far as you can. The camera stays behind your car and looks down the road. Traffic drives ahead of you in the same direction: the faster cars drive away to the end of the road, the slower ones you catch up with. Watch out for people crossing the road, traffic poles, fallen trees, barriers and cones.
+<h3>CONTROLS</h3><ul><li>Left / Right arrows or A / D: change lane</li><li>On a phone: tap the left or right side of the road</li><li>Up / W or the GAS button: speed up. Down / S or the BRAKE button: slow down</li><li>H or Space: blow your horn</li><li>P or the PAUSE button: pause. M: sound on or off</li></ul>
+<h3>TIPS</h3><ul><li>The game ends ONLY when you hit something. A car that comes up behind you moves out of your way, and the REAR VIEW mirror shows it</li><li>Slow down when you see a person at the side of the road: they walk across</li><li>Gold coins give bonus points. The longer you survive, the faster you go</li></ul></div><button id="btnCloseHelp">CLOSE (I)</button></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+let state = 'menu', sfxOn = true, best = 0, score = 0, last = 0;
+const BEST_KEY = 'yh_best_' + document.title;
+try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) {}
+$('best').textContent = best;
+let AC = null, master = null, NB = null;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination); }
+    catch (e) { return null; }
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, d, type, vol, slideTo, when) {
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + d);
+  g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function beep(f, d, type, vol) { tone(f, d, type, vol); }
+function noiseBuf() {
+  if (!NB) { const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; NB = b; }
+  return NB;
+}
+function nburst(dur, vol, type, freq, q, when) {          // a short burst of filtered noise: shots, booms, screeches
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); f.type = type || 'bandpass'; f.frequency.value = freq || 1000; f.Q.value = q || 1;
+  g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
+}
+function osc(type, freq, lowpass) {                         // a sound that keeps playing (engine, hum)
+  if (!audio()) return null;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = 0;
+  if (lowpass) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; o.connect(f); f.connect(g); } else o.connect(g);
+  g.connect(master); o.start(); return { o, g };
+}
+function noiseLoop(type, freq, q) {                         // wind, crowd
+  if (!audio()) return null;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(master); s.start(); return { s, f, g };
+}
+function setLoop(h, gain, freq) {
+  if (!h || !AC) return;
+  h.g.gain.setTargetAtTime(gain, AC.currentTime, 0.08);
+  if (freq !== undefined) (h.o || h.f).frequency.setTargetAtTime(freq, AC.currentTime, 0.08);
+}
+function say(text, pitch, rate) {                           // a voice from the computer (works offline)
+  if (!sfxOn) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.pitch = pitch || 1; u.rate = rate || 1; u.volume = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function loopStopAll() { try { speechSynthesis.cancel(); } catch (e) {} }          // the looping sounds go quiet by themselves when the game is not playing
+
+function setScore(s) {
+  score = s; $('score').textContent = s;
+  if (s > best) { best = s; $('best').textContent = best; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+}
+function setAux(label, val) { $('aLabel').textContent = label; $('aVal').textContent = val; }
+function show(id, on) { $(id).style.display = on ? 'flex' : 'none'; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function hit(a, b) { return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h; }
+const keys = {};
+const G = {};
+// Street Racer 3D: a real 3D camera. The camera sits above and behind your car and looks down the road.
+// Every other car starts BEHIND you, comes up beside you, overtakes and drives AWAY to the end of the road (it gets smaller and smaller).
+const LANES = 4, LAT = 2.0, HW = LANES * LAT / 2, F = 330, HZ = 250, CAMH = 5.2, CAMB = 7.5, SEG = 4, NSEG = 110;
+let car, cars, coins, props, speed, dist, spawnT, coinT, lane, hornT, skyline, engine, engine2, wind, mirrorFlash, pz, propZ, propN;
+function laneLat(i) { return (i - (LANES - 1) / 2) * LAT; }
+function roadX(z) { return 38 * Math.sin(z * 0.0105) + 9 * Math.sin(z * 0.026 + 1.3); }
+function dRoadX(z) { return 38 * 0.0105 * Math.cos(z * 0.0105) + 9 * 0.026 * Math.cos(z * 0.026 + 1.3); }
+function roadY(z) { return 2.2 * Math.sin(z * 0.012 + 0.5) + 1.2 * Math.sin(z * 0.031); }
+function dRoadY(z) { return 2.2 * 0.012 * Math.cos(z * 0.012 + 0.5) + 1.2 * 0.031 * Math.cos(z * 0.031); }
+function P(z, lat, y) {                                    // a point in the 3D world -> a point on the screen
+  const raw = z - (pz - CAMB), dz = z - pz, zc = Math.max(raw, 0.7);
+  const rx = roadX(z) - roadX(pz) - dRoadX(pz) * dz + lat - car.lat;
+  const ry = roadY(z) - roadY(pz) - dRoadY(pz) * dz + y - CAMH;
+  return [W / 2 + rx / zc * F, HZ - ry / zc * F, zc, rx, raw];
+}
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16), r = Math.min(255, (n >> 16) * f), g = Math.min(255, ((n >> 8) & 255) * f), b = Math.min(255, (n & 255) * f);
+  return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
+}
+function poly(c, pts, col) {
+  c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.7; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath(); c.fill(); c.stroke();
+}
+function box(c, lat, z, w, y0, h, l, col) {                // a solid 3D box: rear face, top face and the side you can see
+  const x0 = lat - w / 2, x1 = lat + w / 2, y1 = y0 + h, z0 = z - l / 2, z1 = z + l / 2;
+  const a = P(z0, x0, y0), b = P(z0, x1, y0), d = P(z0, x1, y1), e = P(z0, x0, y1);
+  if (a[4] < 1.5) return;
+  const a2 = P(z1, x0, y0), b2 = P(z1, x1, y0), d2 = P(z1, x1, y1), e2 = P(z1, x0, y1);
+  if (a[3] > 0) poly(c, [a, e, e2, a2], shade(col, 0.6));
+  if (b[3] < 0) poly(c, [b, d, d2, b2], shade(col, 0.6));
+  if (y1 < CAMH) poly(c, [e, d, d2, e2], shade(col, 1.2));
+  poly(c, [a, b, d, e], shade(col, 0.85));
+}
+function honk(long) { tone(392, long ? 0.5 : 0.18, 'square', 0.035); tone(466, long ? 0.5 : 0.18, 'square', 0.035); if (!long) { tone(392, 0.18, 'square', 0.035, null, 0.26); tone(466, 0.18, 'square', 0.035, null, 0.26); } }
+const COLS = ['#ff5c6c', '#ffc83d', '#35f0a3', '#b58cff', '#ff8a3c', '#d8dde8'], SHIRTS = ['#ff5c6c', '#35f0a3', '#ffc83d', '#b58cff', '#4aa8ff'];
+let hazards, peds, nextHazZ, pedT, padGas = false, padBrake = false, pedals = null;
+const HZ_INFO = {
+  cone: { hw: 0.5, say: 'You hit traffic cones!' }, barrel: { hw: 0.7, say: 'You hit a barrel!' }, barrier: { hw: 1.0, say: 'You hit a barrier!' },
+  pole: { hw: 0.4, say: 'You hit a traffic pole!' }, tree: { hw: 1.9, say: 'You hit a fallen tree!' }
+};
+function carFree(l, z, gap) { return !cars.some(t => t.lane === l && Math.abs(t.z - z) < gap) && !hazards.some(h => Math.abs(h.lat - laneLat(l)) < h.hw + 0.9 && Math.abs(h.z - z) < 30); }
+function spawnCar(z) {
+  const l = Math.floor(rnd(0, LANES));
+  if (!carFree(l, z, 40)) return false;
+  cars.push({ lane: l, lat: laneLat(l), z, vz: rnd(11, 38), c: COLS[Math.floor(rnd(0, COLS.length))], side: 0, swerved: false });
+  return true;
+}
+function spawnHazard(z) {
+  const kinds = ['cone', 'cone', 'barrel', 'barrier', 'pole', 'pole', 'tree'], kind = kinds[Math.floor(rnd(0, kinds.length))];
+  let l = Math.floor(rnd(0, LANES)), lat = laneLat(l);
+  if (kind === 'tree') { l = Math.floor(rnd(0, LANES - 1)); lat = (laneLat(l) + laneLat(l + 1)) / 2; }
+  const hw = HZ_INFO[kind].hw, blocked = new Set();
+  hazards.forEach(h => { if (Math.abs(h.z - z) < 20) for (let i = 0; i < LANES; i++) if (Math.abs(laneLat(i) - h.lat) < h.hw + 0.9) blocked.add(i); });
+  for (let i = 0; i < LANES; i++) if (Math.abs(laneLat(i) - lat) < hw + 0.9) blocked.add(i);
+  if (blocked.size >= LANES - 1) return;                    // there must always be a way through
+  hazards.push({ kind, lat, z, hw });
+}
+G.reset = function () {
+  lane = 1; car = { lat: laneLat(lane) };
+  cars = []; coins = []; props = []; hazards = []; peds = []; speed = 240; dist = 0; spawnT = 1; coinT = 1.2; hornT = 0; mirrorFlash = 0; pz = 0; propZ = 0; propN = 0;
+  nextHazZ = 140; pedT = 7; padGas = padBrake = false;
+  for (let i = 0; i < 4; i++) spawnCar(70 + i * 60);
+  skyline = []; for (let x = 0; x < W; x += 16) skyline.push({ x, w: rnd(12, 26), h: rnd(10, 48) });
+  setAux('SPEED', Math.round(speed / 2) + ' km/h');
+};
+G.sound = function (on) {
+  if (!engine && on && audio()) { engine = osc('sawtooth', 80, 700); engine2 = osc('square', 40, 400); wind = noiseLoop('bandpass', 700, 0.7); }
+  const sp = speed || 240;
+  setLoop(engine, on ? 0.05 : 0, 55 + sp * 0.30); setLoop(engine2, on ? 0.03 : 0, 27 + sp * 0.15);
+  setLoop(wind, on ? Math.min(0.06, sp / 12000) : 0, 500 + sp);
+};
+G.keydown = function (e) {
+  if (e.code === 'KeyH' || e.code === 'Space') { if (state === 'playing') honk(true); return; }
+  if (state !== 'playing') return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { lane = Math.max(0, lane - 1); nburst(0.15, 0.07, 'bandpass', 2400, 3); }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { lane = Math.min(LANES - 1, lane + 1); nburst(0.15, 0.07, 'bandpass', 2400, 3); }
+};
+G.pointer = function (p, kind) {
+  if (kind !== 'down' || state !== 'playing') return;
+  if (p.x < W / 2) lane = Math.max(0, lane - 1); else lane = Math.min(LANES - 1, lane + 1);
+  nburst(0.15, 0.07, 'bandpass', 2400, 3);
+};
+(function () {                                               // the GAS and BRAKE buttons (hold them with the mouse or your finger)
+  const st = $('stage'); if (!st) return;
+  const mk = (id, text, color, side, set) => {
+    const d = document.createElement('div'); d.id = id; d.textContent = text;
+    d.style.cssText = 'position:absolute;bottom:6px;' + side + ':6px;width:var(--pw,56px);height:var(--pw,56px);border-radius:50%;display:none;place-items:center;font:800 var(--pf,11px) "Segoe UI",Arial;letter-spacing:.5px;color:#fff;background:rgba(12,20,36,.38);border:2px solid ' + color + ';box-shadow:0 0 8px ' + color + ';opacity:.62;cursor:pointer;touch-action:none;user-select:none;z-index:3';
+    d.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); try { window.focus(); } catch (x) {} set(true); d.style.background = color; });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => d.addEventListener(n, () => { set(false); d.style.background = 'rgba(12,20,36,.72)'; }));
+    st.appendChild(d); return d;
+  };
+  pedals = [mk('padBrake', 'BRAKE', '#ff5c6c', 'left', v => padBrake = v), mk('padGas', 'GAS', '#35f0a3', 'right', v => padGas = v)];
+  const sizePedals = () => { const w = st.clientWidth || 300, h = st.clientHeight || 500, px = Math.max(34, Math.min(64, Math.floor(Math.min(w * 0.17, h * 0.13))));
+    st.style.setProperty('--pw', px + 'px'); st.style.setProperty('--pf', Math.max(8, Math.floor(px / 5.2)) + 'px'); };
+  sizePedals(); addEventListener('resize', () => setTimeout(sizePedals, 80)); setInterval(sizePedals, 1500);
+})();
+G.update = function (dt) {
+  const gasOn = padGas || keys['ArrowUp'] || keys['KeyW'], brakeOn = padBrake || keys['ArrowDown'] || keys['KeyS'];
+  if (gasOn && !brakeOn) speed = Math.min(620, speed + dt * 150); else if (brakeOn) speed = Math.max(60, speed - dt * 260);
+  car.lat += (laneLat(lane) - car.lat) * Math.min(1, dt * 12);
+  const mps = speed * 0.075;                                 // metres per second in the 3D world
+  pz += mps * dt; dist += speed * dt;
+  setScore(Math.floor(dist / 10)); setAux('SPEED', Math.round(speed / 2) + ' km/h');
+  spawnT -= dt; coinT -= dt; pedT -= dt; hornT -= dt; mirrorFlash = Math.max(0, mirrorFlash - dt);
+  if (spawnT <= 0) { if (cars.length < 9) spawnCar(pz + rnd(230, 300)); spawnT = rnd(0.8, 1.8); }     // traffic appears far AHEAD of you
+  if (coinT <= 0) { coins.push({ lat: laneLat(Math.floor(rnd(0, LANES))), z: pz + 170 }); coinT = rnd(0.8, 2); }
+  while (nextHazZ < pz + 320) { spawnHazard(nextHazZ); nextHazZ += Math.max(24, 62 - dist / 600) + rnd(0, 26); }
+  if (pedT <= 0) { const sd = Math.random() < 0.5 ? -1 : 1; peds.push({ lat: sd * (HW + 1.8), z: pz + rnd(170, 240), vx: -sd * rnd(1.3, 2.0), c: SHIRTS[Math.floor(rnd(0, SHIRTS.length))], ph: rnd(0, 6), sd }); pedT = rnd(7, 13); }
+  while (propZ < pz + NSEG * SEG + 30) { propZ += 14; propN++; props.push({ z: propZ, side: propN % 2 ? 1 : -1, kind: propN % 3 === 0 ? 'lamp' : 'tree' }); if (propN % 5 === 0) props.push({ z: propZ + 5, side: propN % 2 ? -1 : 1, kind: 'tree' }); }
+  for (const t of cars) {                                    // traffic drives forward in its own lane; it never rams you
+    const rz0 = t.z - pz;
+    for (const o of cars) if (o !== t && o.lane === t.lane && o.z > t.z && o.z - t.z < 14 && t.vz > o.vz) t.vz = o.vz;     // do not drive through the car in front
+    t.z += t.vz * dt; t.lat += (laneLat(t.lane) - t.lat) * Math.min(1, dt * 2.5);
+    const rz = t.z - pz;
+    if (t.lane === lane && rz < 0 && rz > -40 && t.vz > mps && !t.swerved) {          // a faster car behind you moves out of your lane
+      const opts = [t.lane - 1, t.lane + 1].filter(l => l >= 0 && l < LANES);
+      opts.sort((a, b) => (carFree(b, t.z, 16) ? 1 : 0) - (carFree(a, t.z, 16) ? 1 : 0));
+      if (opts.length) { t.lane = opts[0]; t.swerved = true; if (hornT <= 0) { honk(false); hornT = 1.5; } }
+    }
+    if (rz0 * rz <= 0 && Math.abs(t.lat - car.lat) < 3.4) nburst(0.4, 0.16, 'bandpass', 800, 0.8);     // whoosh as you pass each other
+    if (t.lane === lane && rz < 0 && rz > -45 && t.vz > mps) mirrorFlash = 0.2;
+  }
+  cars = cars.filter(t => t.z - pz < 420 && t.z - pz > -150);
+  coins = coins.filter(k => k.z > pz - 12);
+  props = props.filter(p => p.z > pz - 20);
+  hazards = hazards.filter(h => h.z > pz - 20);
+  peds.forEach(p => { p.lat += p.vx * dt; p.ph += dt * 9; });
+  peds = peds.filter(p => p.z > pz - 20 && (p.vx > 0 ? p.lat < HW + 3 : p.lat > -HW - 3));
+  for (const k of coins) if (Math.abs(k.z - pz) < 2.4 && Math.abs(k.lat - car.lat) < 1.5) { k.dead = true; setScore(score + 25); dist += 250; tone(1100, 0.08, 'triangle', 0.05); tone(1650, 0.12, 'triangle', 0.05, null, 0.07); }
+  coins = coins.filter(k => !k.dead);
+  let why = null;                                            // the game ends ONLY when YOU hit something
+  for (const h of hazards) if (Math.abs(h.z - pz) < 2.3 && Math.abs(h.lat - car.lat) < h.hw + 0.95) why = HZ_INFO[h.kind].say;
+  for (const p of peds) if (Math.abs(p.z - pz) < 2.4 && Math.abs(p.lat - car.lat) < 1.35) why = 'You hit a person!';
+  for (const t of cars) {
+    if (!(Math.abs(t.z - pz) < 3.8 && Math.abs(t.lat - car.lat) < 1.7)) { t.zone = 0; continue; }
+    if (!t.zone) t.zone = (t.z < pz && t.vz > mps && Math.abs(laneLat(lane) - car.lat) < 0.35) ? 'safe' : 'hit';     // a car that comes up behind you does NOT end the game
+    if (t.zone === 'hit') why = 'You hit a car!';
+  }
+  if (why) {
+    nburst(0.7, 0.5, 'lowpass', 600, 1); tone(70, 0.5, 'sawtooth', 0.1, 30); nburst(0.4, 0.25, 'highpass', 2000, 1, 0.05);
+    endGame('CRASH!', why + ' Distance score: ' + score);
+  }
+};
+function drawCar(c, lat, z, col, player) {                 // a 3D car made of boxes, seen from behind
+  c.globalAlpha = 0.35; box(c, lat, z, 2.3, 0, 0.02, 4.8, '#000000'); c.globalAlpha = 1;
+  [[-0.9, -1.35], [0.9, -1.35], [-0.9, 1.35], [0.9, 1.35]].forEach(w => box(c, lat + w[0], z + w[1], 0.34, 0, 0.66, 0.95, '#101014'));
+  box(c, lat, z, 1.9, 0.26, 0.64, 4.2, col);
+  box(c, lat, z - 0.2, 1.5, 0.9, 0.56, 2.2, hexOf(col, 0.8));
+  box(c, lat, z - 1.32, 1.28, 0.98, 0.4, 0.02, '#0d1a28');
+  if (player) { c.shadowColor = '#ff2a3a'; c.shadowBlur = 12; }
+  box(c, lat - 0.62, z - 2.13, 0.5, 0.55, 0.2, 0.04, player ? '#ff4a5a' : '#ff2a3a'); box(c, lat + 0.62, z - 2.13, 0.5, 0.55, 0.2, 0.04, player ? '#ff4a5a' : '#ff2a3a');
+  c.shadowBlur = 0;
+}
+function hexOf(hex, f) {
+  const n = parseInt(hex.slice(1), 16), h = v => ('0' + Math.min(255, Math.round(v)).toString(16)).slice(-2);
+  return '#' + h((n >> 16) * f) + h(((n >> 8) & 255) * f) + h((n & 255) * f);
+}
+function drawProp(c, p) {
+  const lat = p.side * (HW + 2.8);
+  if (p.kind === 'lamp') {
+    box(c, lat, p.z, 0.2, 0, 6.6, 0.2, '#5b6578'); box(c, lat - p.side * 0.9, p.z, 1.9, 6.5, 0.16, 0.16, '#5b6578');
+    c.shadowColor = '#ffe9a0'; c.shadowBlur = 12; box(c, lat - p.side * 1.7, p.z, 0.5, 6.35, 0.15, 0.4, '#ffe9a0'); c.shadowBlur = 0;
+  } else {
+    box(c, lat, p.z, 0.4, 0, 1.8, 0.4, '#5a3a1e'); box(c, lat, p.z, 2.4, 1.5, 2.2, 2.4, '#1f8a44'); box(c, lat, p.z, 1.5, 3.5, 1.5, 1.5, '#2fa857');
+  }
+}
+function drawHazard(c, h) {
+  const z = h.z, lat = h.lat;
+  if (h.kind === 'cone') { box(c, lat, z, 0.6, 0, 0.14, 0.6, '#222222'); box(c, lat, z, 0.42, 0.14, 0.78, 0.42, '#ff7a1a'); box(c, lat, z - 0.02, 0.44, 0.5, 0.15, 0.44, '#ffffff'); }
+  else if (h.kind === 'barrel') { box(c, lat, z, 0.95, 0, 1.05, 0.95, '#d9532b'); box(c, lat, z - 0.01, 0.97, 0.42, 0.2, 0.97, '#f4f4f4'); }
+  else if (h.kind === 'barrier') { box(c, lat - 0.8, z, 0.18, 0, 0.5, 0.4, '#555'); box(c, lat + 0.8, z, 0.18, 0, 0.5, 0.4, '#555'); box(c, lat, z, 1.9, 0.5, 0.45, 0.35, '#e8e8ee'); box(c, lat, z - 0.02, 1.92, 0.95, 0.4, 0.37, '#d8283a'); }
+  else if (h.kind === 'pole') { box(c, lat, z, 0.28, 0, 3.6, 0.28, '#c9ccd6'); box(c, lat, z - 0.01, 0.3, 0.9, 0.5, 0.3, '#d8283a'); box(c, lat, z - 0.01, 0.3, 1.9, 0.5, 0.3, '#d8283a'); box(c, lat, z - 0.02, 1.1, 2.9, 1.0, 0.12, '#ffc83d'); }
+  else { box(c, lat, z, 3.7, 0, 0.8, 1.2, '#6b4423'); box(c, lat - 0.5, z - 0.3, 2.4, 0.8, 1.1, 1.5, '#1f8a44'); box(c, lat + 0.9, z - 0.2, 1.4, 0.8, 0.7, 1.3, '#2fa857'); }
+}
+function drawPerson(c, p) {
+  const sw = Math.sin(p.ph) * 0.22;
+  box(c, p.lat - 0.13, p.z + sw, 0.22, 0, 0.8, 0.28, '#2a3350'); box(c, p.lat + 0.13, p.z - sw, 0.22, 0, 0.8, 0.28, '#2a3350');
+  box(c, p.lat, p.z, 0.58, 0.8, 0.78, 0.32, p.c); box(c, p.lat, p.z, 0.3, 1.6, 0.3, 0.3, '#e0a97a');
+}
+function drawCoin(c, k) {
+  const q = P(k.z, k.lat, 1.0); if (q[4] < 2) return;
+  const s = F / q[2], sx = Math.abs(Math.cos(dist / 60)) * 0.7 + 0.3, r = 0.6 * s;
+  c.save(); c.translate(q[0], q[1]); c.scale(sx, 1);
+  const g = c.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#d99a10');
+  c.fillStyle = g; c.shadowColor = '#ffd24a'; c.shadowBlur = 10; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
+}
+function drawMirror(c) {                                   // the rear-view mirror: shows the cars that are coming up behind you
+  const mx = W / 2 - 84, my = 8, mw = 168, mh = 58;
+  c.save(); c.fillStyle = 'rgba(5,9,18,.88)'; c.fillRect(mx, my, mw, mh);
+  c.strokeStyle = mirrorFlash > 0 ? '#ff5c6c' : '#14304a'; c.lineWidth = mirrorFlash > 0 ? 3 : 2; c.strokeRect(mx, my, mw, mh);
+  c.beginPath(); c.rect(mx + 2, my + 2, mw - 4, mh - 4); c.clip();
+  c.fillStyle = '#2b3447'; c.beginPath(); c.moveTo(mx + mw / 2 - 12, my + 4); c.lineTo(mx + mw / 2 + 12, my + 4); c.lineTo(mx + mw - 6, my + mh); c.lineTo(mx + 6, my + mh); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
+  for (let i = 1; i < LANES; i++) { c.beginPath(); c.moveTo(mx + mw / 2 + (i / LANES - 0.5) * 24, my + 4); c.lineTo(mx + mw / 2 + (i / LANES - 0.5) * (mw - 12), my + mh); c.stroke(); }
+  cars.forEach(t => {
+    const d = pz - t.z; if (d < -4 || d > 95) return;
+    const near = 1 - Math.max(0, d) / 95, half = 12 + (mw / 2 - 6 - 12) * near, x = mx + mw / 2 + (t.lat / HW) * half, y = my + 6 + (mh - 12) * near, s = 4 + 14 * near;
+    c.fillStyle = t.c; c.fillRect(x - s / 2, y - s / 3, s, s * 0.6); c.fillStyle = '#fff'; c.fillRect(x - s / 2, y - s / 3, 2, 2); c.fillRect(x + s / 2 - 2, y - s / 3, 2, 2);
+  });
+  c.restore(); c.fillStyle = '#7f8bab'; c.font = '9px Arial'; c.textAlign = 'center'; c.fillText('REAR VIEW', mx + mw / 2, my + mh + 11);
+}
+G.draw = function (c) {
+  const sk = c.createLinearGradient(0, 0, 0, HZ); sk.addColorStop(0, '#071433'); sk.addColorStop(0.7, '#5b3a7a'); sk.addColorStop(1, '#ff9a4a');
+  c.fillStyle = sk; c.fillRect(0, 0, W, H);
+  const sway = -(dRoadX(pz + 60) - dRoadX(pz)) * 900;
+  c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(W * 0.72 + sway * 0.3, HZ - 30, 28, 0, 7); c.fill();
+  c.fillStyle = '#1a1230'; skyline.forEach(b => c.fillRect(((b.x + sway * 0.6) % (W + 16) + W + 16) % (W + 16) - 8, HZ - b.h, b.w, b.h));
+  const base = Math.floor((pz - CAMB) / SEG) * SEG, bi = Math.floor(base / SEG), buckets = [];
+  const put = (z, o) => { const i = Math.floor((z - base) / SEG); if (i >= 0 && i < NSEG) (buckets[i] = buckets[i] || []).push(o); };
+  props.forEach(p => put(p.z, { z: p.z, f: () => drawProp(c, p) }));
+  coins.forEach(k => put(k.z, { z: k.z, f: () => drawCoin(c, k) }));
+  cars.forEach(t => put(t.z, { z: t.z, f: () => drawCar(c, t.lat, t.z, t.c, false) }));
+  hazards.forEach(h => put(h.z, { z: h.z, f: () => drawHazard(c, h) }));
+  peds.forEach(p => put(p.z, { z: p.z, f: () => drawPerson(c, p) }));
+  if (pedals) pedals.forEach(d => { const v = state === 'playing' ? 'grid' : 'none'; if (d.style.display !== v) d.style.display = v; });
+  put(pz, { z: pz, f: () => drawCar(c, car.lat, pz, '#00d4ff', true) });
+  for (let i = NSEG - 1; i >= 0; i--) {
+    const zs = base + i * SEG, z1 = zs + SEG, par = (bi + i) % 2, z0 = Math.max(zs, pz - CAMB + 1.2);
+    if (z1 <= z0) { if (buckets[i]) buckets[i].sort((a, b) => b.z - a.z).forEach(o => o.f()); continue; }
+    const g0 = P(z0, 0, 0), g1 = P(z1, 0, 0);
+    if (g1[1] < g0[1]) {                                    // this piece of road faces us (it is not hidden behind a hill)
+      c.fillStyle = par ? '#14502a' : '#0f4624'; c.fillRect(0, g1[1], W, g0[1] - g1[1] + 1);
+      const strip = (la, lb, col) => { poly(c, [P(z0, la, 0), P(z0, lb, 0), P(z1, lb, 0), P(z1, la, 0)], col); };
+      strip(-HW - 0.9, -HW, par ? '#d8d8e0' : '#c0283a'); strip(HW, HW + 0.9, par ? '#d8d8e0' : '#c0283a');
+      strip(-HW, HW, par ? '#2b3447' : '#262e40');
+      strip(-HW + 0.1, -HW + 0.28, '#e8eefc'); strip(HW - 0.28, HW - 0.1, '#e8eefc');
+      if (par) for (let l = 1; l < LANES; l++) { const x = -HW + l * LAT; strip(x - 0.08, x + 0.08, '#e8eefc'); }
+    }
+    if (buckets[i]) buckets[i].sort((a, b) => b.z - a.z).forEach(o => o.f());
+  }
+  const fog = c.createLinearGradient(0, HZ - 14, 0, HZ + 90); fog.addColorStop(0, 'rgba(255,154,74,.0)'); fog.addColorStop(0.15, 'rgba(255,154,74,.55)'); fog.addColorStop(1, 'rgba(255,154,74,0)');
+  c.fillStyle = fog; c.fillRect(0, HZ - 14, W, 104);
+  if (speed > 420) { c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; for (let i = 0; i < 14; i++) { const x = rnd(0, W), y = rnd(HZ, H); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (x - W / 2) * 0.12, y + 22); c.stroke(); } }
+  drawMirror(c);
+};
+
+function startGame() { show('ovMenu', false); show('ovOver', false); show('ovPause', false); setScore(0); G.reset(); if (G.begin) G.begin(); state = 'playing'; last = performance.now(); }
+function endGame(title, text) {
+  loopStopAll(); state = 'over'; $('overTitle').textContent = title || 'GAME OVER';
+  $('overText').textContent = text || ('Score: ' + score); show('ovOver', true);
+}
+function pauseToggle() {
+  if (state === 'playing') { state = 'paused'; show('ovPause', true); loopStopAll(); }
+  else if (state === 'paused') { state = 'playing'; show('ovPause', false); last = performance.now(); if (G.resume) G.resume(); }
+}
+let helpOpen = false;
+function openHelp() { if (state === 'playing') pauseToggle(); helpOpen = true; show('ovHelp', true); }
+function closeHelp() { helpOpen = false; show('ovHelp', false); }
+function toggleHelp() { helpOpen ? closeHelp() : openHelp(); }
+function toggleSound() { sfxOn = !sfxOn; $('sndTxt').textContent = sfxOn ? 'ON' : 'OFF'; if (!sfxOn) loopStopAll(); else if (state === 'playing' && G.resume) G.resume(); }
+addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;       // typing a team name must not pause or start the game
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'KeyP') pauseToggle();
+  else if (e.code === 'KeyM') toggleSound();
+  else if (e.code === 'KeyI') toggleHelp();
+  else if (e.code === 'Escape' && helpOpen) closeHelp();
+  else if (e.code === 'Enter' && !helpOpen && (state === 'menu' || state === 'over')) startGame();
+  else if (e.code === 'Escape' && state === 'playing') pauseToggle();
+  if (G.keydown) G.keydown(e);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+function gpos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+let down = false;
+cv.addEventListener('pointerdown', e => { down = true; if (G.pointer) G.pointer(gpos(e), 'down'); });
+cv.addEventListener('pointermove', e => { if (G.pointer) G.pointer(gpos(e), down ? 'drag' : 'move'); });
+addEventListener('pointerup', e => { if (down && G.pointer) G.pointer(gpos(e), 'up'); down = false; });
+function resize() {
+  const s = Math.min((innerWidth - 20) / W, (innerHeight - ((document.getElementById('hud') || {}).offsetHeight || 56) - 22) / H);
+  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
+}
+addEventListener('resize', resize);
+function frame(t) {
+  const dt = Math.max(0, Math.min(0.05, (t - last) / 1000 || 0)); last = t;
+  if (state === 'playing') G.update(dt);
+  if (G.sound) G.sound(state === 'playing' && sfxOn);
+  G.draw(ctx);
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pauseToggle(); });
+$('btnStart').onclick = startGame; $('btnAgain').onclick = startGame; $('btnResume').onclick = pauseToggle; $('btnSound').onclick = toggleSound;
+$('btnPause').onclick = pauseToggle; $('btnHelp').onclick = toggleHelp; $('btnHelp2').onclick = openHelp; $('btnHelp3').onclick = openHelp; $('btnCloseHelp').onclick = closeHelp;
+resize(); G.reset(); show('ovMenu', true);
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+<script id="yh-fix-js">
+(function () {
+  function fullscreen() {
+    if (window.parent && window.parent !== window) { window.parent.postMessage({yhFullscreen: true}, "*"); return; }
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
+  }
+  var hud = document.getElementById("hud");
+  if (hud && !document.getElementById("btnFull")) {
+    var c = document.createElement("div"); c.className = "chip btn-mini"; c.id = "btnFull";
+    c.innerHTML = "<small>FULL SCREEN</small><b>&#9974;</b>"; c.onclick = function () { fullscreen(); }; hud.appendChild(c);
+  }
+  function closeGame() {
+    try { var pd = parent.document; var f = pd.getElementById("gframe"); f.classList.remove("gfull"); f.style.display = "none"; pd.getElementById("gmsg").style.display = "block"; f.src = "about:blank"; }
+    catch (x) { try { window.close(); } catch (y) {} }
+  }
+  if (hud && !document.getElementById("btnClose")) {
+    var k = document.createElement("div"); k.className = "chip btn-mini"; k.id = "btnClose"; k.style.borderColor = "#ff5c6c";
+    k.innerHTML = "<small>CLOSE GAME</small><b style='color:#ff5c6c'>&#10006;</b>"; k.onclick = closeGame; hud.appendChild(k);
+  }
+  function overlayShown(btn) {
+    var ov = btn.closest(".overlay, #ov, .ov"); if (!ov) return btn.offsetParent !== null;
+    var cs = getComputedStyle(ov); return ov.classList.contains("show") || (cs.display !== "none" && cs.visibility !== "hidden" && ov.offsetParent !== null && ov.id !== "ovHelp");
+  }
+  function pressEnter() {
+    var ids = ["btnAgain", "btnStart", "btnNext", "btnResume"];
+    for (var i = 0; i < ids.length; i++) {
+      var b = document.getElementById(ids[i]);
+      if (b && b.offsetParent !== null && overlayShown(b)) { b.click(); return true; }
+    }
+    return false;
+  }
+  addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.code !== "Enter" && e.code !== "NumpadEnter") return;
+    var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA") return;
+    var help = document.getElementById("ovHelp"); if (help && help.classList.contains("show")) return;
+    if (e.__yhDone) return;
+    if (pressEnter()) { e.__yhDone = true; e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  addEventListener("message", function (e) { if (e.data && e.data.yhEnter) pressEnter(); });
+  function grab() { try { window.focus(); document.body.tabIndex = -1; document.body.focus({preventScroll: true}); } catch (x) {} }
+  grab(); setTimeout(grab, 250); setTimeout(grab, 900);
+  addEventListener("mousedown", grab); addEventListener("touchstart", grab); addEventListener("pointerdown", grab, true); setInterval(function () { if (!document.hasFocus()) grab(); }, 1000);
+  addEventListener("resize", function () { setTimeout(function () { try { resize(); } catch (x) {} }, 60); });
+})();
+</script></body>
+</html>

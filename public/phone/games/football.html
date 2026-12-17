@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Yeoh Holla Football</title>
+<style>
+  :root { --bg:#050912; --edge:#14304a; --cyan:#00d4ff; --gold:#ffc83d; --text:#e8eefc; --dim:#7f8bab; --red:#ff5c6c; --green:#35f0a3; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:radial-gradient(ellipse at center,#0a1a30 0%,#03060d 75%); color:var(--text);
+               font-family:"Segoe UI",Roboto,Arial,sans-serif; overflow:hidden; user-select:none; touch-action:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #hud { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .chip { background:rgba(12,20,36,.85); border:1px solid var(--edge); border-radius:12px; padding:6px 14px; min-width:92px; text-align:center; }
+  .chip small { display:block; font-size:10px; letter-spacing:1.5px; color:var(--dim); font-weight:700; }
+  .chip b { font-size:20px; color:var(--cyan); }
+  .chip.gold b { color:var(--gold); }
+  .btn-mini { cursor:pointer; }
+  .btn-mini:hover { border-color:var(--cyan); }
+  #stage { position:relative; }
+  canvas { display:block; border-radius:14px; box-shadow:0 0 40px rgba(0,212,255,.25), 0 0 0 2px #0a6f8a; background:#050912; }
+  .overlay { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+             background:rgba(3,7,15,.82); border-radius:14px; text-align:center; padding:16px; }
+  h1 { font-size:clamp(22px,5vw,38px); letter-spacing:3px; color:var(--cyan); text-shadow:0 0 22px rgba(0,212,255,.8); }
+  p { color:var(--dim); font-size:14px; line-height:1.5; max-width:420px; }
+  p b { color:var(--gold); }
+  button { font:inherit; font-weight:700; letter-spacing:1px; color:#021018; background:var(--cyan); border:2px solid var(--cyan);
+           border-radius:12px; padding:10px 22px; cursor:pointer; transition:.15s; }
+  button:hover { background:var(--gold); border-color:var(--gold); box-shadow:0 0 18px rgba(255,200,61,.6); }
+  .howto { text-align:left; color:var(--text); font-size:14px; line-height:1.55; max-width:440px; }
+  .howto h3 { color:var(--gold); margin:10px 0 2px; letter-spacing:1.5px; font-size:13px; }
+  .howto ul { margin-left:20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .ghost { background:transparent; color:var(--cyan); }
+</style>
+<style id="yh-fix">
+#app{gap:6px !important}
+#hud{flex-wrap:wrap !important;gap:6px !important}
+.chip{min-width:0 !important;padding:4px 10px !important}
+.chip small{font-size:9px !important;white-space:nowrap}
+.chip b{font-size:clamp(14px,2.6vh,20px) !important}
+.overlay{overflow:auto !important;justify-content:safe center !important;padding:10px !important;gap:8px !important}
+.overlay h1{font-size:clamp(18px,4vh,32px) !important;line-height:1.15 !important;letter-spacing:2px !important;overflow-wrap:anywhere}
+.overlay h2{font-size:clamp(16px,3.4vh,26px) !important}
+.overlay p{font-size:clamp(11px,1.9vh,14px) !important;max-width:94% !important;line-height:1.4 !important}
+.overlay button{padding:8px 16px !important}
+@media (max-height:560px){.chip small{display:none !important}.chip{padding:2px 8px !important}#hud{gap:4px !important}.chip b{font-size:13px !important}}
+</style><style>@media (max-width:640px){.chip{padding:3px 9px !important}.chip small{font-size:8px !important}.chip b{font-size:15px !important}#hud{gap:5px !important}}</style></head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="chip"><small>PLAYER</small><b style="font-size:15px">YEOH HOLLA</b></div>
+    <div class="chip"><small>SCORE</small><b id="score">0</b></div>
+    <div class="chip gold"><small>BEST</small><b id="best">0</b></div>
+    <div class="chip"><small id="aLabel">LIVES</small><b id="aVal">3</b></div>
+    <div class="chip btn-mini" id="btnSound"><small>SOUND (M)</small><b id="sndTxt">ON</b></div>
+    <div class="chip btn-mini" id="btnPause"><small>PAUSE (P)</small><b>&#10074;&#10074;</b></div>
+    <div class="chip btn-mini" id="btnHelp"><small>HOW TO (I)</small><b>?</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="720" height="480"></canvas>
+    <div class="overlay" id="ovMenu"><h1>Yeoh Holla Football</h1><p>A full 5-a-side match with VAR. The camera follows the ball. Set your team name and kit colour below, then press start. Arrow keys run, <b>Space</b> shoots, <b>X</b> passes.</p><div class="row"><button id="btnStart">START (Enter)</button><button id="btnHelp2" class="ghost">HOW TO PLAY (I)</button></div></div>
+    <div class="overlay" id="ovOver"><h1 id="overTitle">GAME OVER</h1><p id="overText"></p><button id="btnAgain">PLAY AGAIN (Enter)</button></div>
+    <div class="overlay" id="ovPause"><h1>PAUSED</h1><p>Press P to continue.</p><div class="row"><button id="btnResume">RESUME</button><button id="btnHelp3" class="ghost">HOW TO PLAY</button></div></div>
+    <div class="overlay" id="ovHelp" style="overflow:auto"><h1>HOW TO PLAY</h1><div class="howto"><h3>GOAL</h3>Play a 5-a-side match against the computer: 2 halves of 75 seconds. You attack to the right. The camera follows the ball. Every player has a name above the head and a shirt number. The computer moves your team-mates and the other team.
+<h3>CONTROLS</h3><ul><li>Arrow keys or WASD: run (you control the player with the blue arrow, the one nearest the ball)</li><li>Run into the ball to dribble it</li><li>Space: hold to charge, release to shoot. X: pass</li><li>Phone or mouse: drag to run, tap to shoot</li><li>P or the PAUSE button: pause. M: sound on or off</li></ul>
+<h3>VAR</h3><ul><li>After every goal the VAR checks a replay. A goal can be cancelled if the scoring team made a foul that the referee missed</li><li>After a foul, the VAR checks it: the result is a free kick, a penalty (inside the box) or play on</li></ul>
+<h3>START SCREEN</h3><ul><li>Type your team name and the opponent name, pick the kit colours (or any colour) and the level</li></ul></div><button id="btnCloseHelp">CLOSE (I)</button></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+let state = 'menu', sfxOn = true, best = 0, score = 0, last = 0;
+const BEST_KEY = 'yh_best_' + document.title;
+try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) {}
+$('best').textContent = best;
+let AC = null, master = null, NB = null;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination); }
+    catch (e) { return null; }
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, d, type, vol, slideTo, when) {
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + d);
+  g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function beep(f, d, type, vol) { tone(f, d, type, vol); }
+function noiseBuf() {
+  if (!NB) { const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; NB = b; }
+  return NB;
+}
+function nburst(dur, vol, type, freq, q, when) {          // a short burst of filtered noise: shots, booms, screeches
+  if (!sfxOn || !audio()) return;
+  const t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); f.type = type || 'bandpass'; f.frequency.value = freq || 1000; f.Q.value = q || 1;
+  g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
+}
+function osc(type, freq, lowpass) {                         // a sound that keeps playing (engine, hum)
+  if (!audio()) return null;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = 0;
+  if (lowpass) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; o.connect(f); f.connect(g); } else o.connect(g);
+  g.connect(master); o.start(); return { o, g };
+}
+function noiseLoop(type, freq, q) {                         // wind, crowd
+  if (!audio()) return null;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(master); s.start(); return { s, f, g };
+}
+function setLoop(h, gain, freq) {
+  if (!h || !AC) return;
+  h.g.gain.setTargetAtTime(gain, AC.currentTime, 0.08);
+  if (freq !== undefined) (h.o || h.f).frequency.setTargetAtTime(freq, AC.currentTime, 0.08);
+}
+function say(text, pitch, rate) {                           // a voice from the computer (works offline)
+  if (!sfxOn) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.pitch = pitch || 1; u.rate = rate || 1; u.volume = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function loopStopAll() { try { speechSynthesis.cancel(); } catch (e) {} }          // the looping sounds go quiet by themselves when the game is not playing
+
+function setScore(s) {
+  score = s; $('score').textContent = s;
+  if (s > best) { best = s; $('best').textContent = best; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+}
+function setAux(label, val) { $('aLabel').textContent = label; $('aVal').textContent = val; }
+function show(id, on) { $(id).style.display = on ? 'flex' : 'none'; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function hit(a, b) { return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h; }
+const keys = {};
+const G = {};
+// Football match: 5-a-side with real-looking players (names above their heads, shirt numbers), a camera that follows the ball,
+// and VAR reviews for goals and fouls. You (left team) attack to the RIGHT.
+const PX = 20, PY = 40, PW = 680, PH = 400, GY0 = 180, GY1 = 300, GD = 16, HALF = 75, Z = 1.75, VW = 720 / Z, VH = 480 / Z;
+const KITS = ['#e53935', '#ff9800', '#ffd600', '#43a047', '#00bcd4', '#1e88e5', '#8e24aa', '#ec407a', '#ffffff', '#212121'];
+const HOME = [[40, 240, true], [150, 160, false], [150, 320, false], [270, 195, false], [270, 285, false]];
+const NAMES = [['SMART', 'WONGIZO', 'ALFRED', 'YEOH HOLLA', 'AYGGAT'], ['THOKO', 'GEORGE', 'KETIZZO', 'STEVEN', 'THEOPHILUS']];
+const NUMS = [[1, 4, 5, 10, 9], [1, 3, 6, 8, 11]];
+let cfg = { nameA: 'YEOH HOLLA FC', nameB: 'RIVALS FC', colA: '#00d4ff', colB: '#ff5c6c', level: 1 };
+try { const sv = JSON.parse(localStorage.getItem('yh_football_cfg')); if (sv) Object.assign(cfg, sv); } catch (e) {}
+function saveCfg() { try { localStorage.setItem('yh_football_cfg', JSON.stringify(cfg)); } catch (e) {} }
+let players, ball, me, sc, clock, half, phase, phaseT, msg, exc, crowd, fans, charge, prevSp, ptrTo, ptrDown, ptrT, lastKick = 0, chasers;
+let cam, buf, snapT, vr, unseen, foulCool, now;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = s => Math.floor(Math.max(0, s) / 60) + ':' + String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0');
+function shade(hex, f) {
+  const n = parseInt(String(hex).slice(1), 16) || 0, r = Math.min(255, (n >> 16) * f), g = Math.min(255, ((n >> 8) & 255) * f), b = Math.min(255, (n & 255) * f);
+  return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
+}
+function whistle(long) { tone(2900, long ? 0.8 : 0.3, 'sine', 0.05); tone(3100, long ? 0.8 : 0.3, 'sine', 0.04, null, 0.02); }
+function kickSound(p) { const n = performance.now(); if (n - lastKick < 90) return; lastKick = n; tone(110, 0.12, 'sine', 0.22 * (p || 1), 45); nburst(0.05, 0.14 * (p || 1), 'lowpass', 900, 1); }
+function placeTeams() {
+  players.forEach(p => { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; p.cool = 0; });
+  ball.x = W / 2; ball.y = 240; ball.vx = ball.vy = 0;
+}
+G.reset = function () {
+  started = false;
+  players = [];
+  for (let t = 0; t < 2; t++) HOME.forEach((h, i) => {
+    const x = t ? W - h[0] : h[0];
+    players.push({ t, i, gk: h[2], hx: x, hy: h[1], x, y: h[1], vx: 0, vy: 0, cool: 0, fx: t ? -1 : 1, fy: 0, walk: Math.random() * 6, num: NUMS[t][i], name: NAMES[t][i] });
+  });
+  ball = { x: W / 2, y: 240, vx: 0, vy: 0 };
+  sc = [0, 0]; clock = HALF; half = 1; phase = 'kickoff'; phaseT = 1.2; msg = ''; exc = 0.1; charge = 0; prevSp = false; ptrTo = null; ptrDown = false; ptrT = 0; chasers = [null, null];
+  cam = { x: W / 2, y: 240 }; buf = []; snapT = 0; vr = null; unseen = null; foulCool = 0; now = 0;
+  me = players.find(p => p.t === 0 && p.i === 3);
+  fans = []; const cols = ['#ff5c6c', '#ffc83d', '#35f0a3', '#00d4ff', '#e8eefc', '#b58cff'];
+  for (let x = 6; x < W; x += 12) for (const y of [8, 22, 450, 464]) fans.push({ x: x + (y % 2) * 3, y, c: cols[Math.floor(Math.random() * cols.length)], p: Math.random() * 6 });
+  setAux('TIME', fmt(clock));
+};
+G.sound = function (on) {
+  if (!crowd && on && audio()) crowd = noiseLoop('bandpass', 760, 3);
+  setLoop(crowd, on ? 0.03 + exc * 0.2 : 0, 700 + exc * 500);
+};
+const toWorld = (p) => ({ x: p.x / Z + cam.x - VW / 2, y: p.y / Z + cam.y - VH / 2 });
+G.pointer = function (p, kind) {
+  if (state !== 'playing') return;
+  const w = toWorld(p);
+  if (kind === 'down') { ptrDown = true; ptrT = performance.now(); ptrTo = w; }
+  else if (kind === 'drag') ptrTo = w;
+  else if (kind === 'up') { ptrDown = false; if (performance.now() - ptrT < 220) humanShoot(0.6, w); }
+};
+function kick(p, dx, dy, power) {
+  const l = Math.hypot(dx, dy) || 1; ball.vx = dx / l * power; ball.vy = dy / l * power; p.cool = 0.35; kickSound(power / 500);
+}
+function bestPass(p, hint) {
+  let best = null, bs = -1e9;
+  players.forEach(m => {
+    if (m === p || m.t !== p.t) return;
+    const ad = p.t === 0 ? 1 : -1, d = dist(p, m);
+    if (d < 50 || d > 300 || (m.x - p.x) * ad < -30) return;
+    if (players.some(o => o.t !== p.t && dist(o, m) < 40)) return;
+    let s = (m.x - p.x) * ad - d * 0.2;
+    if (hint) s += (((m.x - p.x) * hint[0] + (m.y - p.y) * hint[1]) / d) * 140;
+    if (s > bs) { bs = s; best = m; }
+  });
+  return best;
+}
+function humanShoot(power01, toward) {
+  if (!me || dist(me, ball) > 30 || phase !== 'play') return;
+  let dx = me.fx, dy = me.fy;
+  if (toward) { dx = toward.x - me.x; dy = toward.y - me.y; }
+  const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  const gx = PX + PW, tg = Math.hypot(gx - me.x, 240 - me.y) || 1, gdx = (gx - me.x) / tg, gdy = (240 - me.y) / tg;
+  if (dx * gdx + dy * gdy > 0.6) { dx = dx * 0.4 + gdx * 0.6; dy = dy * 0.4 + gdy * 0.6; }
+  const wob = (Math.random() - 0.5) * 0.08;
+  kick(me, dx + wob, dy - wob, 230 + 330 * power01); exc = Math.max(exc, 0.35);
+}
+G.keydown = function (e) {
+  if (state !== 'playing' || !me) return;
+  if (e.code === 'KeyX' || e.code === 'KeyZ') {
+    if (dist(me, ball) > 34 || phase !== 'play') return;
+    const m = bestPass(me, [me.fx, me.fy]);
+    if (m) kick(me, m.x + m.vx * 0.3 - ball.x, m.y + m.vy * 0.3 - ball.y, 330);
+  }
+};
+function aiAct(p) {
+  const ad = p.t === 0 ? 1 : -1, gx = ad > 0 ? PX + PW : PX, lvl = cfg.level;
+  const dGoal = Math.hypot(gx - p.x, 240 - p.y), eager = p.t === 1 ? [0.3, 0.45, 0.65][lvl] : 0.6;
+  if (dGoal < 250 && Math.random() < eager) {
+    const side = Math.random() < 0.5 ? -1 : 1, noise = p.t === 1 ? [90, 55, 28][lvl] : 40;
+    const ay = 240 + side * (34 + Math.random() * 20) + (Math.random() - 0.5) * noise;
+    kick(p, gx - p.x, ay - p.y, 400 + Math.random() * 80);
+  } else {
+    const m = bestPass(p);
+    if (m && Math.random() < 0.4) kick(p, m.x + m.vx * 0.3 - ball.x, m.y + m.vy * 0.3 - ball.y, 300);
+    else { kick(p, gx - p.x, 240 - p.y + (Math.random() - 0.5) * 80, 185); p.cool = 0.16; }
+  }
+}
+// ----- VAR: a review with a replay of the last seconds -----
+function startVar(kind, info) {
+  vr = Object.assign({ kind, t: 0, dur: kind === 'goal' ? 4.6 : 3.4, frames: buf.slice(-110), verdict: null }, info);
+  phase = 'var'; whistle(false); exc = Math.max(exc, 0.5);
+  say(kind === 'goal' ? 'V A R check for the goal' : 'V A R is checking the foul', 1, 0.95);
+}
+function finishVar() {
+  const v = vr; vr = null;
+  if (v.kind === 'goal') {
+    if (v.ok) {
+      sc[v.team]++; if (v.team === 0) setScore(sc[0] * 100);
+      phase = 'goalAfter'; phaseT = 2.2; msg = 'GOAL!'; exc = 1; nburst(0.5, 0.18, 'highpass', 3000, 1);
+      say('Goal for ' + (v.team === 0 ? cfg.nameA : cfg.nameB) + '!', 1.15, 0.85);
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.05, null, 0.1 + i * 0.09));
+    } else { phase = 'goalAfter'; phaseT = 2.2; msg = 'NO GOAL'; v.restart = true; tone(220, 0.6, 'sawtooth', 0.05, 110); }
+  } else if (v.ok) {                                          // foul confirmed: free kick or penalty
+    const spot = { x: v.x, y: v.y }, atkTeam = 1 - v.team, ad = atkTeam === 0 ? 1 : -1;
+    const inBox = (v.team === 0 ? spot.x < PX + 100 : spot.x > PX + PW - 100) && spot.y > 120 && spot.y < 360;
+    if (inBox) { spot.x = v.team === 0 ? PX + 75 : PX + PW - 75; spot.y = 240; }
+    ball.x = spot.x; ball.y = spot.y; ball.vx = ball.vy = 0;
+    const taker = players.filter(p => p.t === atkTeam && !p.gk).sort((a, b) => dist(a, ball) - dist(b, ball))[0];
+    if (taker) { taker.x = ball.x - ad * 14; taker.y = ball.y; taker.vx = taker.vy = 0; }
+    players.forEach(p => {                                   // the defenders step back (a wall, or out of the box for a penalty)
+      if (p.gk || p === taker) return;
+      const need = inBox ? 118 : 75; if (inBox && p.t === atkTeam || dist(p, ball) > need) return;
+      if (inBox) p.x = clamp(v.team === 0 ? PX + 125 + Math.random() * 20 : PX + PW - 125 - Math.random() * 20, PX + 10, PX + PW - 10);
+      else { const dx = p.x - ball.x, dy = p.y - ball.y, l = Math.hypot(dx, dy) || 1; p.x = ball.x + dx / l * need; p.y = ball.y + dy / l * need; }
+    });
+    if (taker && atkTeam === 0) me = taker;
+    msg = inBox ? 'PENALTY!' : 'FREE KICK'; phase = 'kickoff'; phaseT = 1.6; if (taker) taker.cool = 0;
+    say(inBox ? 'Penalty!' : 'Free kick', 1, 0.95);
+  } else { msg = 'NO FOUL'; phase = 'kickoff'; phaseT = 0.9; }
+}
+function recordFoul(def, victim, whistled) {
+  if (!whistled) { unseen = { team: def.t, at: now }; return; }
+  startVar('foul', { team: def.t, x: victim.x, y: victim.y, ok: Math.random() < 0.7 });
+}
+function checkTackles(dt) {
+  foulCool -= dt;
+  const carrier = players.filter(p => !p.gk).sort((a, b) => dist(a, ball) - dist(b, ball))[0];
+  if (!carrier || dist(carrier, ball) > 20 || foulCool > 0) return;
+  for (const d of players) {
+    if (d.t === carrier.t || d.gk || dist(d, carrier) > 12 || d.cool > 0) continue;
+    foulCool = 1.6; d.cool = 0.6;
+    const roll = Math.random(), rush = Math.hypot(d.vx, d.vy) > 90;
+    if (roll < (rush ? 0.5 : 0.7)) { ball.vx = (ball.x - d.x) * 6; ball.vy = (ball.y - d.y) * 6; kickSound(0.5); }     // a clean tackle: the ball is won
+    else if (roll < (rush ? 0.8 : 0.88)) { recordFoul(d, carrier, true); }                                                // the referee whistles
+    else recordFoul(d, carrier, false);                                                                                   // a foul the referee did not see
+    return;
+  }
+}
+function human(dt) {
+  let x = 0, y = 0;
+  if (keys.ArrowLeft || keys.KeyA) x -= 1; if (keys.ArrowRight || keys.KeyD) x += 1;
+  if (keys.ArrowUp || keys.KeyW) y -= 1; if (keys.ArrowDown || keys.KeyS) y += 1;
+  if (ptrDown && ptrTo) { const dx = ptrTo.x - me.x, dy = ptrTo.y - me.y, d = Math.hypot(dx, dy); if (d > 14) { x = dx / d; y = dy / d; } }
+  const l = Math.hypot(x, y);
+  const sp = 175 * (keys.Space ? 0.75 : 1);
+  me.vx = l ? x / l * sp : 0; me.vy = l ? y / l * sp : 0;
+  const s = !!keys.Space;
+  if (s && !prevSp) charge = 0; if (s) charge = Math.min(1, charge + dt / 0.7);
+  if (!s && prevSp) humanShoot(charge); prevSp = s;
+}
+function ai(p, dt) {
+  const lvl = [0.88, 1, 1.12][cfg.level], f = p.t === 1 ? lvl : 1, ad = p.t === 0 ? 1 : -1;
+  if (p.gk) {
+    let ty = ball.y; const toward = p.t === 0 ? ball.vx < -40 : ball.vx > 40;
+    if (toward) { const tt = (p.x - ball.x) / ball.vx; if (tt > 0 && tt < 1.6) ty = ball.y + ball.vy * tt; }
+    p.errT = (p.errT || 0) - dt; if (p.errT <= 0) { p.err = Math.random() * 2 - 1; p.errT = 0.35; }
+    ty = clamp(ty + p.err * (p.t === 1 ? [40, 30, 18][cfg.level] : 12), GY0 - 10, GY1 + 10);
+    const sp = 150 * (p.t === 1 ? lvl : 1.15), dy = clamp(ty - p.y, -sp * dt, sp * dt);
+    p.vy = dy / dt; p.vx = 0; p.y += dy;
+    return;
+  }
+  let tx, ty, sp;
+  if (p === chasers[p.t]) {
+    tx = ball.x + ball.vx * 0.25; ty = ball.y + ball.vy * 0.25; sp = 138 * f;
+    if (dist(p, ball) < 17 && p.cool <= 0 && phase === 'play') aiAct(p);
+  } else {
+    const push = (ad > 0 ? ball.x > W / 2 : ball.x < W / 2) ? 45 * ad : 0;
+    tx = p.hx + (ball.x - W / 2) * 0.35 + push; ty = p.hy + (ball.y - 240) * 0.25; sp = 105 * f;
+  }
+  tx = clamp(tx, PX + 30, PX + PW - 30); ty = clamp(ty, PY + 12, PY + PH - 12);
+  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+  if (d > 4) { p.vx = dx / d * sp; p.vy = dy / d * sp; } else { p.vx = p.vy = 0; }
+}
+function snapshot() { return { p: players.map(q => [q.x, q.y, q.fx, q.fy, q.walk, q.vx, q.vy]), b: [ball.x, ball.y] }; }
+function moveCamera(dt, tx, ty) {
+  const k = Math.min(1, dt * 4);
+  cam.x += (clamp(tx, VW / 2, W - VW / 2) - cam.x) * k; cam.y += (clamp(ty, VH / 2, H - VH / 2) - cam.y) * k;
+}
+let started = false;
+G.update = function (dt) {
+  if (!started) {
+    if (Object.values(keys).some(Boolean) || ptrDown) started = true;
+    else { msg = 'PRESS A MOVE KEY OR TOUCH TO KICK OFF'; return; }
+  }
+  exc = Math.max(0.08, exc - dt * 0.3); now += dt;
+  if (phase === 'var') {                                       // the review: replay the last seconds, then decide
+    vr.t += dt;
+    const fr = vr.frames[Math.min(vr.frames.length - 1, Math.floor(vr.t / vr.dur * vr.frames.length))];
+    if (fr) moveCamera(dt, fr.b[0], fr.b[1]);
+    if (vr.verdict === null && vr.t > vr.dur * 0.72) {
+      if (vr.kind === 'goal') vr.ok = !(unseen && unseen.team === vr.team && now - unseen.at < 6);
+      vr.verdict = vr.ok ? (vr.kind === 'goal' ? 'GOAL CONFIRMED' : 'FOUL CONFIRMED') : (vr.kind === 'goal' ? 'NO GOAL: FOUL IN BUILD-UP' : 'NO FOUL, PLAY ON');
+      tone(vr.ok ? 880 : 300, 0.4, 'triangle', 0.06);
+    }
+    if (vr.t >= vr.dur) finishVar();
+    return;
+  }
+  players.forEach(p => { if (p.cool > 0) p.cool -= dt; });
+  if (phase !== 'play') {
+    moveCamera(dt, ball.x, ball.y);
+    phaseT -= dt;
+    if (phaseT <= 0) {
+      if (phase === 'goalAfter') { placeTeams(); phase = 'kickoff'; phaseT = 1.0; msg = ''; vr = null; unseen = null; whistle(false); }
+      else if (phase === 'half') { half = 2; clock = HALF; placeTeams(); phase = 'kickoff'; phaseT = 1.0; msg = ''; whistle(false); }
+      else { phase = 'play'; msg = ''; }
+    }
+    return;
+  }
+  clock -= dt; setAux('TIME', fmt(clock));
+  if (clock <= 0) {
+    if (half === 1) { phase = 'half'; phaseT = 2.6; msg = 'HALF TIME'; whistle(true); exc = 0.6; }
+    else {
+      whistle(true); const w = sc[0] > sc[1], l = sc[0] < sc[1]; if (w) setScore(score + 200);
+      endGame(w ? 'YOU WIN!' : l ? 'YOU LOST' : 'DRAW', cfg.nameA + ' ' + sc[0] + ' - ' + sc[1] + ' ' + cfg.nameB);
+    }
+    return;
+  }
+  [0, 1].forEach(t => { let b = null, bd = 1e9; players.forEach(p => { if (p.t === t && !p.gk && p !== me) { const d = dist(p, ball); if (d < bd) { bd = d; b = p; } } }); chasers[t] = b; });
+  let best = null, bd = 1e9; players.forEach(p => { if (p.t === 0 && !p.gk) { const d = dist(p, ball); if (d < bd) { bd = d; best = p; } } });
+  if (!me || me.gk || dist(me, ball) > bd * 1.25 + 10) me = best;
+  human(dt);
+  players.forEach(p => { if (p !== me) ai(p, dt); });
+  players.forEach(p => {
+    if (!p.gk || p === me) { p.x += p.vx * dt; p.y += p.vy * dt; }
+    p.x = clamp(p.x, PX + 6, PX + PW - 6); p.y = clamp(p.y, PY + 6, PY + PH - 6);
+    const sp = Math.hypot(p.vx, p.vy); p.walk += sp * dt * 0.09;
+    if (sp > 15) { p.fx = p.vx / sp; p.fy = p.vy / sp; }
+  });
+  for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+    const a = players[i], b = players[j]; if (a.gk || b.gk) continue;
+    const d = dist(a, b); if (d > 0.1 && d < 18) { const k = (18 - d) / 2 / d; a.x -= (b.x - a.x) * k; a.y -= (b.y - a.y) * k; b.x += (b.x - a.x) * k; b.y += (b.y - a.y) * k; }
+  }
+  checkTackles(dt);
+  if (phase !== 'play') return;
+  players.forEach(p => {
+    const d = dist(p, ball); if (d > 22) return;
+    if (p.gk) { if (p.cool <= 0 && d < 22 && (Math.hypot(ball.vx, ball.vy) > 40 || d < 14)) { const ad = p.t === 0 ? 1 : -1; ball.vx = ad * 330; ball.vy = (Math.random() - 0.5) * 260; p.cool = 0.12; kickSound(0.8); exc = Math.max(exc, 0.55); } return; }
+    if (p === me && d < 16 && p.cool <= 0 && Math.hypot(p.vx, p.vy) > 20) { ball.vx = p.vx * 1.25; ball.vy = p.vy * 1.25; p.cool = 0.12; return; }
+    if (d < 12 && p.cool <= 0 && p !== me && Math.hypot(ball.vx, ball.vy) < 160) { ball.vx += (ball.x - p.x) * 4; ball.vy += (ball.y - p.y) * 4; }
+  });
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  const f = Math.pow(0.35, dt); ball.vx *= f; ball.vy *= f; if (Math.hypot(ball.vx, ball.vy) < 5) { ball.vx = 0; ball.vy = 0; }
+  const inGoal = ball.y > GY0 && ball.y < GY1;
+  if (ball.y < PY) { ball.y = PY; ball.vy = Math.abs(ball.vy) * 0.6; }
+  if (ball.y > PY + PH) { ball.y = PY + PH; ball.vy = -Math.abs(ball.vy) * 0.6; }
+  const scoreTeam = (t) => { ball.vx = ball.vy = 0; startVar('goal', { team: t, ok: true }); };
+  if (ball.x < PX) { if (inGoal) { if (ball.x < PX - 6) scoreTeam(1); } else { ball.x = PX; ball.vx = Math.abs(ball.vx) * 0.6; } }
+  if (ball.x > PX + PW) { if (inGoal) { if (ball.x > PX + PW + 6) scoreTeam(0); } else { ball.x = PX + PW; ball.vx = -Math.abs(ball.vx) * 0.6; } }
+  snapT -= dt; if (snapT <= 0) { snapT = 1 / 30; buf.push(snapshot()); if (buf.length > 130) buf.shift(); }
+  moveCamera(dt, ball.x + ball.vx * 0.25, ball.y + ball.vy * 0.25);
+};
+const lum = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+function drawPerson(c, p, isMe) {
+  const kit = p.gk ? (p.t === 0 ? '#ffd600' : '#76ff03') : (p.t === 0 ? cfg.colA : cfg.colB), skin = '#d9a273', S = 0.9;
+  const sp = Math.hypot(p.vx || 0, p.vy || 0), sw = Math.sin(p.walk) * Math.min(1, sp / 70);
+  c.save(); c.translate(p.x, p.y); c.scale(S, S);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(0, 1, 9, 3.2, 0, 0, 7); c.fill();
+  c.fillStyle = skin; c.fillRect(-4.5, -12, 3.2, 10 + sw * 2.5); c.fillRect(1.3, -12, 3.2, 10 - sw * 2.5);          // legs
+  c.fillStyle = p.gk ? '#222' : shade(kit, 0.85); c.fillRect(-4.5, -6 + sw * 1.2, 3.2, 4.5); c.fillRect(1.3, -6 - sw * 1.2, 3.2, 4.5);   // socks
+  c.fillStyle = '#111'; c.fillRect(-5, -2 + sw * 2.5, 4.2, 3); c.fillRect(1, -2 - sw * 2.5, 4.2, 3);                // boots
+  c.fillStyle = p.gk ? '#222' : '#f4f4f8'; c.fillRect(-5.5, -15, 11, 5);                                            // shorts
+  const g = c.createLinearGradient(-6, -26, 6, -14); g.addColorStop(0, shade(kit, 1.25)); g.addColorStop(1, shade(kit, 0.7));
+  c.fillStyle = g; c.fillRect(-6, -26, 12, 12);                                                                     // shirt
+  c.fillStyle = kit; c.fillRect(-9, -25 + sw * 2, 3, 5); c.fillRect(6, -25 - sw * 2, 3, 5);                         // sleeves
+  c.fillStyle = skin; c.fillRect(-9, -20 + sw * 2, 3, 4); c.fillRect(6, -20 - sw * 2, 3, 4);                        // arms
+  c.fillStyle = lum(kit) > 150 ? '#111' : '#fff'; c.font = 'bold 8px Arial'; c.textAlign = 'center'; c.fillText(String(p.num), 0, -17.3);
+  c.fillStyle = skin; c.beginPath(); c.arc(0, -31, 4.4, 0, 7); c.fill();                                            // head
+  c.fillStyle = '#2a1a10'; c.beginPath(); c.arc(0, -32.2, 4.5, Math.PI, 0); c.fill();
+  if (p.fy > 0.2) { c.fillStyle = '#111'; c.fillRect(-2, -31, 1.2, 1.2); c.fillRect(0.8, -31, 1.2, 1.2); }
+  c.restore();
+  c.font = 'bold 6.5px Arial'; c.textAlign = 'center';                                                              // the name above the head
+  const label = p.name, w = c.measureText(label).width + 6, ty = p.y - 42;
+  c.fillStyle = isMe ? 'rgba(0,212,255,.9)' : 'rgba(0,0,0,.6)'; c.fillRect(p.x - w / 2, ty - 7, w, 9);
+  c.fillStyle = isMe ? '#021018' : '#fff'; c.fillText(label, p.x, ty);
+  if (isMe) { c.fillStyle = '#00d4ff'; const b = Math.sin(performance.now() / 150) * 1.5; c.beginPath(); c.moveTo(p.x, ty - 8 + b); c.lineTo(p.x - 4, ty - 14 + b); c.lineTo(p.x + 4, ty - 14 + b); c.closePath(); c.fill(); }
+}
+function drawWorld(c, list, bl, tNow) {
+  c.fillStyle = '#0a1020'; c.fillRect(0, 0, W, H);
+  fans.forEach(f => { const bob = Math.sin(tNow * 0.008 + f.p) * exc * 3; c.fillStyle = f.c; c.fillRect(f.x, f.y - bob, 7, 8); c.fillStyle = '#e0a878'; c.fillRect(f.x + 1, f.y - 4 - bob, 5, 4); });
+  const n = 17; for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? '#14582d' : '#0f4a26'; c.fillRect(PX + i * (PW / n), PY, PW / n + 1, PH); }
+  c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2;
+  c.strokeRect(PX, PY, PW, PH);
+  c.beginPath(); c.moveTo(W / 2, PY); c.lineTo(W / 2, PY + PH); c.stroke();
+  c.beginPath(); c.arc(W / 2, 240, 52, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(W / 2, 240, 3, 0, 7); c.fill();
+  c.strokeRect(PX, 120, 100, 240); c.strokeRect(PX + PW - 100, 120, 100, 240);
+  c.strokeRect(PX, 165, 36, 150); c.strokeRect(PX + PW - 36, 165, 36, 150);
+  c.beginPath(); c.arc(PX + 75, 240, 3, 0, 7); c.arc(PX + PW - 75, 240, 3, 0, 7); c.fill();
+  [[PX - GD, 1], [PX + PW, 0]].forEach(([gx, left]) => {
+    c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(gx, GY0, GD, GY1 - GY0);
+    c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1;
+    for (let y = GY0; y <= GY1; y += 8) { c.beginPath(); c.moveTo(gx, y); c.lineTo(gx + GD, y); c.stroke(); }
+    for (let x = gx; x <= gx + GD; x += 8) { c.beginPath(); c.moveTo(x, GY0); c.lineTo(x, GY1); c.stroke(); }
+    c.fillStyle = '#fff'; const px = left ? PX : PX + PW; c.beginPath(); c.arc(px, GY0, 4, 0, 7); c.arc(px, GY1, 4, 0, 7); c.fill();
+  });
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(bl.x + 2, bl.y + 3, 6, 2.5, 0, 0, 7); c.fill();
+  const items = list.map(p => ({ y: p.y, f: () => drawPerson(c, p, p === meView(list)) }));
+  items.push({ y: bl.y + 0.1, f: () => {
+    const bg = c.createRadialGradient(bl.x - 2, bl.y - 5, 1, bl.x, bl.y - 3, 6.5); bg.addColorStop(0, '#fff'); bg.addColorStop(1, '#a9b0bd');
+    c.fillStyle = bg; c.beginPath(); c.arc(bl.x, bl.y - 3.5, 5.5, 0, 7); c.fill();
+    c.fillStyle = '#222'; c.beginPath(); c.arc(bl.x + 1.5, bl.y - 3.5, 1.8, 0, 7); c.fill();
+  } });
+  items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+}
+function meView(list) { return list === players ? me : list[players.indexOf(me)]; }
+G.draw = function (c) {
+  const t = performance.now(), replay = phase === 'var' && vr && vr.frames && vr.frames.length;
+  let list = players, bl = ball;
+  if (replay) {
+    const fr = vr.frames[Math.min(vr.frames.length - 1, Math.floor(vr.t / vr.dur * vr.frames.length))];
+    list = players.map((p, i) => Object.assign({}, p, { x: fr.p[i][0], y: fr.p[i][1], fx: fr.p[i][2], fy: fr.p[i][3], walk: fr.p[i][4], vx: fr.p[i][5], vy: fr.p[i][6] }));
+    bl = { x: fr.b[0], y: fr.b[1] };
+  }
+  c.save(); c.setTransform(Z, 0, 0, Z, -(cam.x - VW / 2) * Z, -(cam.y - VH / 2) * Z);        // the camera: it follows the ball
+  drawWorld(c, list, bl, t);
+  c.restore();
+  if (!replay && charge > 0 && keys.Space && me) { const sx = (me.x - (cam.x - VW / 2)) * Z, sy = (me.y - (cam.y - VH / 2)) * Z; c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(sx - 24, sy + 8, 48, 6); c.fillStyle = '#ffc83d'; c.fillRect(sx - 24, sy + 8, 48 * charge, 6); }
+  // scoreboard
+  c.fillStyle = 'rgba(5,9,18,.9)'; c.fillRect(W / 2 - 200, 2, 400, 34); c.strokeStyle = '#14304a'; c.lineWidth = 1; c.strokeRect(W / 2 - 200, 2, 400, 34);
+  c.font = 'bold 13px Arial'; c.textAlign = 'right'; c.fillStyle = cfg.colA; c.fillText(cfg.nameA, W / 2 - 52, 24);
+  c.textAlign = 'left'; c.fillStyle = cfg.colB; c.fillText(cfg.nameB, W / 2 + 52, 24);
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = 'bold 20px Arial'; c.fillText(sc[0] + ' - ' + sc[1], W / 2, 26);
+  c.font = '11px Arial'; c.fillStyle = '#7f8bab'; c.fillText((half === 1 ? '1st half ' : '2nd half ') + fmt(clock), W / 2, 12);
+  // radar
+  const rx = W - 148, ry = H - 84, rw = 140, rh = 76, sx = rw / W, sy = rh / H;
+  c.fillStyle = 'rgba(5,9,18,.82)'; c.fillRect(rx, ry, rw, rh); c.strokeStyle = '#14304a'; c.strokeRect(rx, ry, rw, rh);
+  c.strokeStyle = 'rgba(255,255,255,.4)'; c.strokeRect(rx + PX * sx, ry + PY * sy, PW * sx, PH * sy); c.beginPath(); c.moveTo(rx + rw / 2, ry + PY * sy); c.lineTo(rx + rw / 2, ry + (PY + PH) * sy); c.stroke();
+  list.forEach(p => { c.fillStyle = p.gk ? (p.t === 0 ? '#ffd600' : '#76ff03') : (p.t === 0 ? cfg.colA : cfg.colB); c.fillRect(rx + p.x * sx - 1.5, ry + p.y * sy - 1.5, 3, 3); });
+  c.fillStyle = '#fff'; c.fillRect(rx + bl.x * sx - 1.5, ry + bl.y * sy - 1.5, 3, 3);
+  c.strokeStyle = '#00d4ff'; c.strokeRect(rx + (cam.x - VW / 2) * sx, ry + (cam.y - VH / 2) * sy, VW * sx, VH * sy);
+  if (msg && phase !== 'var') { c.fillStyle = msg.startsWith('GOAL') ? '#35f0a3' : '#ffc83d'; c.shadowColor = c.fillStyle; c.shadowBlur = 20; c.font = 'bold 54px Arial'; c.textAlign = 'center'; c.fillText(msg, W / 2, 250); c.shadowBlur = 0; }
+  if (phase === 'var' && vr) {                               // the VAR screen
+    c.fillStyle = 'rgba(0,50,100,.28)'; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.05)'; for (let y = 0; y < H; y += 4) c.fillRect(0, y, W, 1);
+    c.strokeStyle = '#00d4ff'; c.lineWidth = 5; c.strokeRect(3, 3, W - 6, H - 6);
+    c.fillStyle = '#021018'; c.fillRect(14, 46, 150, 34); c.strokeStyle = '#00d4ff'; c.lineWidth = 2; c.strokeRect(14, 46, 150, 34);
+    c.fillStyle = '#00d4ff'; c.font = 'bold 22px Arial'; c.textAlign = 'left'; c.fillText('VAR', 24, 71); c.fillStyle = (Math.floor(t / 400) % 2) ? '#ff5c6c' : '#7f8bab'; c.font = 'bold 11px Arial'; c.fillText('\u25cf REPLAY', 84, 68);
+    c.fillStyle = 'rgba(2,16,24,.9)'; c.fillRect(W / 2 - 230, H - 112, 460, 70); c.strokeStyle = '#00d4ff'; c.lineWidth = 2; c.strokeRect(W / 2 - 230, H - 112, 460, 70);
+    c.textAlign = 'center'; c.fillStyle = '#e8eefc'; c.font = 'bold 14px Arial';
+    c.fillText(vr.kind === 'goal' ? 'VAR CHECK: IS THE GOAL VALID?' : 'VAR CHECK: POSSIBLE FOUL', W / 2, H - 90);
+    if (vr.verdict) { c.fillStyle = vr.ok ? '#35f0a3' : '#ff5c6c'; c.font = 'bold 26px Arial'; c.fillText(vr.verdict, W / 2, H - 56); }
+    else { c.fillStyle = '#ffc83d'; c.font = '14px Arial'; c.fillText('Checking the replay' + '.'.repeat(1 + Math.floor(t / 350) % 3), W / 2, H - 58); }
+    c.fillStyle = '#14304a'; c.fillRect(W / 2 - 210, H - 50, 420, 4); c.fillStyle = '#00d4ff'; c.fillRect(W / 2 - 210, H - 50, 420 * Math.min(1, vr.t / vr.dur), 4);
+  }
+};
+// ---- the start screen: team names, kit colours and level ----
+try {
+  const menu = document.getElementById('ovMenu'), box = document.createElement('div');
+  menu.style.overflow = 'auto';
+  box.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;text-align:left;font-size:12px;color:#7f8bab;max-width:430px';
+  const sw = id => '<div id="' + id + '" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' + KITS.map(k => '<span data-c="' + k + '" style="width:20px;height:20px;border-radius:50%;background:' + k + ';cursor:pointer;border:2px solid #14304a"></span>').join('') + '<input type="color" style="width:30px;height:24px;border:0;background:none;padding:0"></div>';
+  const inp = 'style="background:#0c1424;color:#e8eefc;border:1px solid #14304a;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;width:100%"';
+  box.innerHTML = '<b>YOUR TEAM</b><input id="fnA" maxlength="16" ' + inp + '><b>YOUR KIT</b>' + sw('fkA') +
+    '<b>OPPONENT</b><input id="fnB" maxlength="16" ' + inp + '><b>THEIR KIT</b>' + sw('fkB') +
+    '<b>LEVEL</b><div id="flv" style="display:flex;gap:6px"><button data-l="0">EASY</button><button data-l="1">NORMAL</button><button data-l="2">HARD</button></div>';
+  menu.insertBefore(box, menu.querySelector('.row'));
+  const A = document.getElementById('fnA'), B = document.getElementById('fnB');
+  A.value = cfg.nameA; B.value = cfg.nameB;
+  A.addEventListener('input', () => { cfg.nameA = A.value.trim().toUpperCase() || 'MY TEAM'; saveCfg(); });
+  B.addEventListener('input', () => { cfg.nameB = B.value.trim().toUpperCase() || 'RIVALS'; saveCfg(); });
+  [['fkA', 'colA'], ['fkB', 'colB']].forEach(([id, key]) => {
+    const root = document.getElementById(id), pick = root.querySelector('input');
+    const mark = () => root.querySelectorAll('span').forEach(s => s.style.borderColor = s.dataset.c === cfg[key] ? '#ffc83d' : '#14304a');
+    root.querySelectorAll('span').forEach(s => s.addEventListener('click', () => { cfg[key] = s.dataset.c; pick.value = cfg[key]; saveCfg(); mark(); }));
+    pick.value = cfg[key]; pick.addEventListener('input', () => { cfg[key] = pick.value; saveCfg(); mark(); }); mark();
+  });
+  const lv = document.getElementById('flv'), lvMark = () => lv.querySelectorAll('button').forEach(b => { b.style.background = (+b.dataset.l === cfg.level) ? '#ffc83d' : '#00d4ff'; });
+  lv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { cfg.level = +b.dataset.l; saveCfg(); lvMark(); }));
+  lvMark();
+} catch (e) {}
+
+function startGame() { show('ovMenu', false); show('ovOver', false); show('ovPause', false); setScore(0); G.reset(); if (G.begin) G.begin(); state = 'playing'; last = performance.now(); }
+function endGame(title, text) {
+  loopStopAll(); state = 'over'; $('overTitle').textContent = title || 'GAME OVER';
+  $('overText').textContent = text || ('Score: ' + score); show('ovOver', true);
+}
+function pauseToggle() {
+  if (state === 'playing') { state = 'paused'; show('ovPause', true); loopStopAll(); }
+  else if (state === 'paused') { state = 'playing'; show('ovPause', false); last = performance.now(); if (G.resume) G.resume(); }
+}
+let helpOpen = false;
+function openHelp() { if (state === 'playing') pauseToggle(); helpOpen = true; show('ovHelp', true); }
+function closeHelp() { helpOpen = false; show('ovHelp', false); }
+function toggleHelp() { helpOpen ? closeHelp() : openHelp(); }
+function toggleSound() { sfxOn = !sfxOn; $('sndTxt').textContent = sfxOn ? 'ON' : 'OFF'; if (!sfxOn) loopStopAll(); else if (state === 'playing' && G.resume) G.resume(); }
+addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;       // typing a team name must not pause or start the game
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'KeyP') pauseToggle();
+  else if (e.code === 'KeyM') toggleSound();
+  else if (e.code === 'KeyI') toggleHelp();
+  else if (e.code === 'Escape' && helpOpen) closeHelp();
+  else if (e.code === 'Enter' && !helpOpen && (state === 'menu' || state === 'over')) startGame();
+  else if (e.code === 'Escape' && state === 'playing') pauseToggle();
+  if (G.keydown) G.keydown(e);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+function gpos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+let down = false;
+cv.addEventListener('pointerdown', e => { down = true; if (G.pointer) G.pointer(gpos(e), 'down'); });
+cv.addEventListener('pointermove', e => { if (G.pointer) G.pointer(gpos(e), down ? 'drag' : 'move'); });
+addEventListener('pointerup', e => { if (down && G.pointer) G.pointer(gpos(e), 'up'); down = false; });
+function resize() {
+  const s = Math.min((innerWidth - 20) / W, (innerHeight - ((document.getElementById('hud') || {}).offsetHeight || 56) - 22) / H);
+  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
+}
+addEventListener('resize', resize);
+function frame(t) {
+  const dt = Math.max(0, Math.min(0.05, (t - last) / 1000 || 0)); last = t;
+  if (state === 'playing') G.update(dt);
+  if (G.sound) G.sound(state === 'playing' && sfxOn);
+  G.draw(ctx);
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pauseToggle(); });
+$('btnStart').onclick = startGame; $('btnAgain').onclick = startGame; $('btnResume').onclick = pauseToggle; $('btnSound').onclick = toggleSound;
+$('btnPause').onclick = pauseToggle; $('btnHelp').onclick = toggleHelp; $('btnHelp2').onclick = openHelp; $('btnHelp3').onclick = openHelp; $('btnCloseHelp').onclick = closeHelp;
+resize(); G.reset(); show('ovMenu', true);
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+<script id="yh-fix-js">
+(function () {
+  function fullscreen() {
+    if (window.parent && window.parent !== window) { window.parent.postMessage({yhFullscreen: true}, "*"); return; }
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
+  }
+  var hud = document.getElementById("hud");
+  if (hud && !document.getElementById("btnFull")) {
+    var c = document.createElement("div"); c.className = "chip btn-mini"; c.id = "btnFull";
+    c.innerHTML = "<small>FULL SCREEN</small><b>&#9974;</b>"; c.onclick = function () { fullscreen(); }; hud.appendChild(c);
+  }
+  function closeGame() {
+    try { var pd = parent.document; var f = pd.getElementById("gframe"); f.classList.remove("gfull"); f.style.display = "none"; pd.getElementById("gmsg").style.display = "block"; f.src = "about:blank"; }
+    catch (x) { try { window.close(); } catch (y) {} }
+  }
+  if (hud && !document.getElementById("btnClose")) {
+    var k = document.createElement("div"); k.className = "chip btn-mini"; k.id = "btnClose"; k.style.borderColor = "#ff5c6c";
+    k.innerHTML = "<small>CLOSE GAME</small><b style='color:#ff5c6c'>&#10006;</b>"; k.onclick = closeGame; hud.appendChild(k);
+  }
+  function overlayShown(btn) {
+    var ov = btn.closest(".overlay, #ov, .ov"); if (!ov) return btn.offsetParent !== null;
+    var cs = getComputedStyle(ov); return ov.classList.contains("show") || (cs.display !== "none" && cs.visibility !== "hidden" && ov.offsetParent !== null && ov.id !== "ovHelp");
+  }
+  function pressEnter() {
+    var ids = ["btnAgain", "btnStart", "btnNext", "btnResume"];
+    for (var i = 0; i < ids.length; i++) {
+      var b = document.getElementById(ids[i]);
+      if (b && b.offsetParent !== null && overlayShown(b)) { b.click(); return true; }
+    }
+    return false;
+  }
+  addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.code !== "Enter" && e.code !== "NumpadEnter") return;
+    var tg = e.target && e.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA") return;
+    var help = document.getElementById("ovHelp"); if (help && help.classList.contains("show")) return;
+    if (e.__yhDone) return;
+    if (pressEnter()) { e.__yhDone = true; e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  addEventListener("message", function (e) { if (e.data && e.data.yhEnter) pressEnter(); });
+  function grab() { try { window.focus(); document.body.tabIndex = -1; document.body.focus({preventScroll: true}); } catch (x) {} }
+  grab(); setTimeout(grab, 250); setTimeout(grab, 900);
+  addEventListener("mousedown", grab); addEventListener("touchstart", grab); addEventListener("pointerdown", grab, true); setInterval(function () { if (!document.hasFocus()) grab(); }, 1000);
+  addEventListener("resize", function () { setTimeout(function () { try { resize(); } catch (x) {} }, 60); });
+})();
+</script></body>
+</html>
