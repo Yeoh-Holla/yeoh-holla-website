@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.yeohholla.ai",
+        "sha256_cert_fingerprints": ["C3:39:D4:84:84:20:D1:70:79:71:BF:25:84:C2:58:DB:F4:9A:E9:A3:E2:57:56:F2:6D:67:90:F5:6F:1B:F4:E2"]
+      }
+    }]
