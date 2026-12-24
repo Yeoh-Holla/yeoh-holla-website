@@ -182,13 +182,25 @@ YH.offline = (() => {
     })();
     try { return await loading; } finally { loading = null; }
   }
+  async function download(onProgress) {                                  // the model is saved piece by piece, so every new try carries on where the last one stopped
+    let last = null;
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try { return await load(s => { if (onProgress) onProgress(s, attempt); }); }
+      catch (e) {
+        last = e; if (/WebGPU/i.test(String(e && e.message))) throw e;
+        state.text = 'The connection dropped. Trying again (' + attempt + ' of 6)...'; if (onProgress) onProgress(state, attempt);
+        await new Promise(r => setTimeout(r, 4000 * attempt));
+      }
+    }
+    throw last;
+  }
   const providers = () => [{name: 'Offline brain', kind: 'offline', run: async function* (msgs, signal) {
     const eng = await load(); const small = [msgs[0], ...msgs.slice(1).slice(-6)];
     const stream = await eng.chat.completions.create({messages: small, stream: true, temperature: 0.7, max_tokens: 700});
     for await (const c of stream) { if (signal && signal.aborted) { try { eng.interruptGenerate(); } catch (e) { /* ignore */ } break; } const t = c.choices[0] && c.choices[0].delta && c.choices[0].delta.content; if (t) yield t; }
   }}];
   const forget = async () => { try { for (const k of await caches.keys()) if (/webllm|mlc/i.test(k)) await caches.delete(k); } catch (e) { /* ignore */ } engine = null; LS.set('offlineReady', false); };
-  return {load, providers, forget, state, ready: () => !!LS.get('offlineReady', false), supported: () => !!navigator.gpu};
+  return {load, download, providers, forget, state, ready: () => !!LS.get('offlineReady', false), supported: () => !!navigator.gpu};
 })();
 window.YH_OFFLINE = YH.offline;
 function buildBrain() {
@@ -204,7 +216,7 @@ function buildBrain() {
 function renderBrain() {
   const mode = LS.get('brainMode', 'auto'), own = ownKeys();
   $('brainModes').innerHTML = [['auto', 'AUTO'], ['online', 'ONLINE'], ['offline', 'OFFLINE']].map(([k, n]) => `<button class="chip ${mode === k ? 'on' : ''}" data-m="${k}">${n}</button>`).join('');
-  $('brainModes').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.set('brainMode', b.dataset.m); renderBrain(); status(); });
+  $('brainModes').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.set('brainMode', b.dataset.m); if (b.dataset.m === 'offline' && !YH.offline.ready()) toast('The offline brain is not installed yet, so chat uses the online brain until it is.', 4500); renderBrain(); status(); });
   $('brainNote').textContent = {auto: 'AUTO: online when there is internet, the offline brain when there is none.', online: 'ONLINE: always the online brain.', offline: 'OFFLINE: always the offline brain on this phone.'}[mode];
   $('onlineInfo').textContent = PROXY && !own.groq && !own.gemini ? 'Ready. The online brain is provided by Yeoh Holla AI. You do not need any key.' : (own.groq || own.gemini) ? 'Ready with your own key (More > Settings).' : 'No online key. Paste a free Groq or Gemini key in More > Settings.';
   const ready = YH.offline.ready();
@@ -213,8 +225,8 @@ function renderBrain() {
   $('offGet').style.display = YH.offline.supported() && !ready ? '' : 'none'; $('offDel').style.display = ready ? '' : 'none';
   $('offGet').onclick = async () => {
     $('offBar').style.display = 'block'; $('offGet').disabled = true;
-    try { await YH.offline.load(s => { $('offFill').style.width = Math.round(s.progress * 100) + '%'; $('offText').textContent = s.text; }); toast('The offline brain is ready.'); }
-    catch (e) { $('offText').textContent = 'Could not install it: ' + (e.message || e); }
+    try { await YH.offline.download(s => { $('offFill').style.width = Math.round(s.progress * 100) + '%'; $('offText').textContent = s.text; }); toast('The offline brain is ready.'); }
+    catch (e) { $('offText').textContent = /Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'The download stopped because the connection failed. What was already downloaded is kept. Press DOWNLOAD again when the Wi-Fi is better.' : 'Could not install it: ' + (e.message || e); }
     $('offGet').disabled = false; renderBrain(); status();
   };
   $('offDel').onclick = async () => { if (confirm('Remove the offline brain from this phone?')) { await YH.offline.forget(); renderBrain(); status(); } };
@@ -282,3 +294,24 @@ function initMore() {
   if (LS.get('hands', false)) { /* browsers need a tap before the microphone: the button shows OFF until the person turns it on */ }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMore); else initMore();
+
+/* ---------------------------------------------------------------- first run: offer the offline brain, so nobody has to hunt for it */
+(function () {
+  const o = window.YH_OFFLINE; if (!o) return;
+  function startBackground() {
+    toast('Downloading the offline brain in the background. Keep the app open.', 5000);
+    let shown = -20;
+    o.download(s => {
+      const p = Math.round((s.progress || 0) * 100), f = $('offFill');
+      if (f) { f.style.width = p + '%'; $('offBar').style.display = 'block'; $('offText').textContent = s.text; }
+      if (p >= shown + 20) { shown = p; toast('Offline brain: ' + p + '%'); }
+    }).then(() => { toast('The offline brain is ready. Chat now also works with no internet.', 5000); status(); })
+      .catch(() => toast('The offline brain download stopped. Open More > Brain and press DOWNLOAD to carry on.', 6000));
+  }
+  setTimeout(() => {
+    if (!o.supported() || o.ready() || LS.get('offlineAsked', false) || !navigator.onLine) return;
+    LS.set('offlineAsked', true);
+    const mobile = navigator.connection && navigator.connection.type === 'cellular';
+    if (confirm('Get the OFFLINE BRAIN now?\n\nIt is one download of about 0.7 GB. After that, chat also works with no internet.' + (mobile ? '\n\nYou seem to be on mobile data. Wi-Fi is better.' : ''))) startBackground();
+  }, 6000);
+})();
