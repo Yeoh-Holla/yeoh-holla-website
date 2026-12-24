@@ -1,4 +1,4 @@
-'use strict';
+a'use strict';
 /* Yeoh Holla AI - PHONE: CLASS RECORDER.
    - Records the whole lesson. The audio is saved in safe pieces of 5 minutes, so a closed tab or a flat battery never loses the lesson.
    - STOP works at once (no need to press PAUSE first).
@@ -8,24 +8,25 @@
 (function () {
   const SEG_MS = 5 * 60 * 1000;
   const FILLER = new Set(['the', 'a', 'an', 'uh', 'um', 'huh', 'hmm', 'mm', 'oh', 'ah', 'eh', 'and', 'i', 'it', 'is', 'to', 'you', 'yeah', 'so', 'okay', 'ok', 'bye', 'thank you', 'thanks', 'thank you.', 'thanks for watching', 'thanks for watching!', 'you.']);
-  const rec = {state: 'idle', stream: null, mr: null, lesson: null, acc: 0, resumeAt: 0, segAcc: 0, segResume: 0, segTimer: null, stopping: false, tick: null, wake: null, mime: ''};
+  const rec = {state: 'idle', stream: null, mr: null, lesson: null, acc: 0, resumeAt: 0, segAcc: 0, segResume: 0, segTimer: null, stopping: false, tick: null, wake: null, mime: '', bytes: 0, muted: false};
   let lessons = [], viewing = null, playing = null;
+  const saveFail = e => { setStatus('WARNING: the recording could not be saved on this phone (' + (e && e.message || e) + '). Free some storage space and try again.'); toast('Recording could not be saved. Free some space on the phone.', 5000); };
   const elapsed = () => (rec.acc + (rec.state === 'recording' ? Date.now() - rec.resumeAt : 0)) / 1000;
   const pickMime = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   const ext = m => /mp4/.test(m) ? 'm4a' : /ogg/.test(m) ? 'ogg' : 'webm';
   const sizeOf = l => (l.segments || []).reduce((a, b) => a + (b.size || 0), 0);
   const segs = l => l.segments || [];
-  async function loadAll() { lessons = (await YH.db.all('lessons').catch(() => [])).sort((a, b) => b.id.localeCompare(a.id)); YH.lessonNotes = lessons.flatMap(l => [l.short && {name: l.title + ' (short notes)', text: l.short}, l.full && {name: l.title + ' (notes)', text: l.full}].filter(Boolean)); return lessons; }
+  async function loadAll() { lessons = (await YH.db.all('lessons').catch(e => { setStatus('This phone could not open the lesson storage (' + (e && e.message || e) + '). Free some space or allow storage, then reopen the app.'); return []; })).sort((a, b) => b.id.localeCompare(a.id)); YH.lessonNotes = lessons.flatMap(l => [l.short && {name: l.title + ' (short notes)', text: l.short}, l.full && {name: l.title + ' (notes)', text: l.full}].filter(Boolean)); return lessons; }
 
   /* ---------------------------------------------------------------- recording */
   function startSegment() {
     const mr = new MediaRecorder(rec.stream, rec.mime ? {mimeType: rec.mime, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000}), chunks = [];
     rec.mr = mr; rec.segAcc = 0; rec.segResume = Date.now();
-    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.ondataavailable = e => { if (e.data && e.data.size) { chunks.push(e.data); rec.bytes += e.data.size; } };
     mr.onstop = async () => {
       clearTimeout(rec.segTimer); const dur = rec.segAcc + (rec.state === 'recording' ? Date.now() - rec.segResume : 0);   // (a stopped or paused recording has already added its last piece)
       const blob = new Blob(chunks, {type: rec.mime || mr.mimeType});
-      if (blob.size > 0) { rec.lesson.segments.push(blob); rec.lesson.segDur.push(Math.round(dur / 1000)); rec.lesson.seconds = Math.round(elapsed()); await YH.db.put('lessons', rec.lesson).catch(() => {}); }
+      if (blob.size > 0) { rec.lesson.segments.push(blob); rec.lesson.segDur.push(Math.round(dur / 1000)); rec.lesson.seconds = Math.round(elapsed()); await YH.db.put('lessons', rec.lesson).catch(saveFail); }
       if (!rec.stopping && rec.stream && rec.stream.active) startSegment(); else finish();
     };
     mr.start(1000);
@@ -35,10 +36,12 @@
     if (rec.state !== 'idle') return false;
     if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This browser cannot record audio. Use Chrome.'); return false; }
     try { rec.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true}}); } catch (e) { toast('Please allow the microphone to record the lesson.'); return false; }
+    rec.bytes = 0; rec.muted = false; const tr = rec.stream.getAudioTracks()[0];
+    if (tr) { tr.onmute = () => { rec.muted = true; }; tr.onunmute = () => { rec.muted = false; }; }          // the phone mutes the microphone when the screen goes off
     rec.mime = pickMime(); rec.stopping = false; rec.acc = 0; rec.resumeAt = Date.now(); rec.state = 'recording';
     const d = new Date(), id = 'L' + d.getTime();
     rec.lesson = {id, title: (title || '').trim().slice(0, 60) || 'Class lesson', date: d.toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'}), seconds: 0, segments: [], segDur: [], mime: rec.mime, transcript: '', short: '', full: ''};
-    await YH.db.put('lessons', rec.lesson).catch(() => {});
+    await YH.db.put('lessons', rec.lesson).catch(saveFail);
     try { rec.wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (e) { rec.wake = null; }
     startSegment(); rec.tick = setInterval(draw, 500); draw(); return true;
   }
@@ -58,7 +61,7 @@
   async function finish() {
     clearInterval(rec.tick); try { rec.stream && rec.stream.getTracks().forEach(t => t.stop()); } catch (e) { /* ignore */ } try { rec.wake && rec.wake.release(); } catch (e) { /* ignore */ }
     const l = rec.lesson; rec.state = 'idle'; rec.stream = null; rec.mr = null; rec.wake = null; rec.lesson = null;
-    if (l) { l.seconds = Math.round(l.segDur.reduce((a, b) => a + b, 0)); await YH.db.put('lessons', l).catch(() => {}); toast('Lesson saved.'); }
+    if (l) { l.seconds = Math.round(l.segDur.reduce((a, b) => a + b, 0)); await YH.db.put('lessons', l).catch(saveFail); toast('Lesson saved.'); }
     await loadAll(); draw(); drawList();
     if (l && navigator.onLine && LS.get('autoTranscript', true) && (keys().groq)) makeTranscript(l.id, true);
   }
@@ -76,9 +79,17 @@
     return true;
   }
   async function transcribeSeg(blob, mime) {
-    const fd = new FormData(); fd.append('file', blob, 'part.' + ext(mime)); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
-    const res = await fetch(speechUrl(), {method: 'POST', headers: {Authorization: 'Bearer ' + keys().groq}, body: fd});
-    if (!res.ok) throw new Error('speech service ' + res.status); return res.json();
+    let last = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {                       // a weak connection often needs a second or third try
+      try {
+        const fd = new FormData(); fd.append('file', blob, 'part.' + ext(mime)); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
+        const res = await fetch(speechUrl(), {method: 'POST', headers: {Authorization: 'Bearer ' + keys().groq}, body: fd});
+        if (res.ok) return await res.json();
+        let detail = ''; try { const j = await res.json(); detail = (j.error && (j.error.message || j.error)) || ''; } catch (e) { /* ignore */ }
+        const err = new Error('speech service ' + res.status + (detail ? ' - ' + String(detail).slice(0, 100) : '')); err.fatal = [400, 401, 403, 413].includes(res.status); throw err;
+      } catch (e) { last = e; if (e.fatal || attempt === 3) break; setStatus('The connection is weak. Trying again (' + (attempt + 1) + ' of 3)...'); await new Promise(r => setTimeout(r, 1500 * attempt)); }
+    }
+    throw last;
   }
   let working = null;
   async function makeTranscript(id, quiet) {
@@ -94,7 +105,7 @@
         offset += (l.segDur[i] || SEG_MS / 1000);
       }
       l.transcript = out.join('\n'); await YH.db.put('lessons', l); setStatus(out.length ? 'Transcript ready (' + out.length + ' lines).' : 'Nobody spoke in this recording, so there is no transcript.');
-    } catch (e) { setStatus('The transcript could not be made (' + (e.message || e) + '). Check the internet and try again.'); }
+    } catch (e) { setStatus('The transcript could not be made (' + (e.message || e) + '). Your audio is safe on this phone. When the internet is better, press TRANSCRIPT on the lesson to try again.'); }
     working = null; await loadAll(); drawList(); if (viewing && viewing.id === id && viewing.which === 'transcript') view(id, 'transcript');
   }
 
@@ -146,10 +157,11 @@
     b.textContent = on ? 'STOP RECORDING' : rec.state === 'stopping' ? 'SAVING...' : 'START RECORDING'; b.classList.toggle('red', on); b.classList.toggle('p', !on);
     $('clPause').style.display = on ? '' : 'none'; $('clPause').textContent = rec.state === 'paused' ? 'RESUME' : 'PAUSE';
     $('clTime').textContent = on ? (rec.state === 'paused' ? 'PAUSED ' : '● REC ') + YH.fmtT(elapsed()) : '';
-    if (on) setStatus('Recording. Keep this screen on and open. The audio is saved every 5 minutes.');
+    if (on) setStatus(rec.muted ? 'The phone has muted the microphone (the screen went off or another app opened). Keep this screen on and open, or the lesson will have gaps.' : (elapsed() > 8 && !rec.bytes) ? 'No sound is reaching the recorder. Check that no other app is using the microphone, then press STOP and START again.' : 'Recording. Keep this screen on and open. The audio is saved every 5 minutes.');
     const lv = $('clLive'); if (lv) { lv.style.display = on ? 'block' : 'none'; if (on && rec.lesson) lv.innerHTML = `<b>${YH.html(rec.lesson.title)}</b><div class="small muted">${rec.state === 'paused' ? 'PAUSED' : '● RECORDING'} ${YH.fmtT(elapsed())} - ${rec.lesson.segments.length} part(s) already saved on this phone</div>`; }
   }
-  function drawList() {
+  function drawList() { try { drawListInner(); } catch (e) { const b = $('clList'); if (b) b.textContent = 'The lesson list could not be shown (' + (e && e.message || e) + ').'; console.error(e); } }
+  function drawListInner() {
     const box = $('clList'); if (!box) return;
     box.innerHTML = lessons.length ? lessons.map(l => `<div class="card"><b>${YH.html(l.title)}</b><div class="small muted">${YH.html(l.date)} - ${YH.fmtT(l.seconds || 0)} - audio ${segs(l).length ? YH.mb(sizeOf(l)) : 'deleted'}${l.transcript ? ' - transcript ✓' : ''}</div>
       <div class="row" style="margin-top:8px"><button class="btn mini" data-a="play" data-i="${l.id}">PLAY AUDIO</button><button class="btn mini" data-a="short" data-i="${l.id}">SHORT NOTES${l.short ? ' ✓' : ''}</button><button class="btn mini" data-a="full" data-i="${l.id}">WHOLE NOTES${l.full ? ' ✓' : ''}</button><button class="btn mini" data-a="transcript" data-i="${l.id}">TRANSCRIPT</button><button class="btn red mini" data-a="menu" data-i="${l.id}">DELETE ▾</button></div>
