@@ -45,7 +45,19 @@
 .overlay p{font-size:clamp(11px,1.9vh,14px) !important;max-width:94% !important;line-height:1.4 !important}
 .overlay button{padding:8px 16px !important}
 @media (max-height:560px){.chip small{display:none !important}.chip{padding:2px 8px !important}#hud{gap:4px !important}.chip b{font-size:13px !important}}
-</style><style>@media (max-width:640px){.chip{padding:3px 9px !important}.chip small{font-size:8px !important}.chip b{font-size:15px !important}#hud{gap:5px !important}}</style></head>
+</style><style>@media (max-width:640px){.chip{padding:3px 9px !important}.chip small{font-size:8px !important}.chip b{font-size:15px !important}#hud{gap:5px !important}}</style><style id="yh-touch">
+#touch{display:none;position:fixed;left:0;right:0;bottom:0;height:160px;z-index:5;pointer-events:none}
+body.tc #touch{display:block}
+#joy{position:absolute;left:16px;bottom:18px;width:130px;height:130px;border-radius:50%;background:rgba(12,20,36,.6);border:2px solid #14304a;pointer-events:auto;touch-action:none}
+#joy:before{content:"RUN";position:absolute;left:0;right:0;top:6px;text-align:center;font-size:10px;letter-spacing:2px;color:#7f8bab;font-weight:700}
+#joyK{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(0,212,255,.6);border:2px solid #00d4ff}
+.tb{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:1px;font-size:14px;color:#021018;user-select:none;-webkit-user-select:none}
+#tbShoot{right:16px;bottom:22px;width:88px;height:88px;background:rgba(255,200,61,.92);border:3px solid #ffc83d}
+#tbPass{right:120px;bottom:52px;width:70px;height:70px;background:rgba(0,212,255,.92);border:3px solid #00d4ff;font-size:12px}
+.tb.on{transform:scale(.92);filter:brightness(1.3)}
+body.tp #app{padding-bottom:164px}
+</style>
+</head>
 <body>
 <div id="app">
   <div id="hud">
@@ -59,15 +71,16 @@
   </div>
   <div id="stage">
     <canvas id="cv" width="720" height="480"></canvas>
-    <div class="overlay" id="ovMenu"><h1>Yeoh Holla Football</h1><p>A full 5-a-side match with VAR. The camera follows the ball. Set your team name and kit colour below, then press start. Arrow keys run, <b>Space</b> shoots, <b>X</b> passes.</p><div class="row"><button id="btnStart">START (Enter)</button><button id="btnHelp2" class="ghost">HOW TO PLAY (I)</button></div></div>
+    <div class="overlay" id="ovMenu"><h1>Yeoh Holla Football</h1><p>A full 5-a-side match with VAR. The camera follows the ball. Set your team name and kit colour below, then press start. Arrow keys run, <b>Space</b> shoots, <b>X</b> passes. On a phone use the round pad and the SHOOT and PASS buttons.</p><div class="row"><button id="btnStart">START (Enter)</button><button id="btnHelp2" class="ghost">HOW TO PLAY (I)</button></div></div>
     <div class="overlay" id="ovOver"><h1 id="overTitle">GAME OVER</h1><p id="overText"></p><button id="btnAgain">PLAY AGAIN (Enter)</button></div>
     <div class="overlay" id="ovPause"><h1>PAUSED</h1><p>Press P to continue.</p><div class="row"><button id="btnResume">RESUME</button><button id="btnHelp3" class="ghost">HOW TO PLAY</button></div></div>
     <div class="overlay" id="ovHelp" style="overflow:auto"><h1>HOW TO PLAY</h1><div class="howto"><h3>GOAL</h3>Play a 5-a-side match against the computer: 2 halves of 75 seconds. You attack to the right. The camera follows the ball. Every player has a name above the head and a shirt number. The computer moves your team-mates and the other team.
-<h3>CONTROLS</h3><ul><li>Arrow keys or WASD: run (you control the player with the blue arrow, the one nearest the ball)</li><li>Run into the ball to dribble it</li><li>Space: hold to charge, release to shoot. X: pass</li><li>Phone or mouse: drag to run, tap to shoot</li><li>P or the PAUSE button: pause. M: sound on or off</li></ul>
+<h3>CONTROLS</h3><ul><li>Arrow keys or WASD: run (you control the player with the blue arrow, the one nearest the ball)</li><li>Run into the ball to dribble it</li><li>Space: hold to charge, release to shoot. X: pass</li><li>Phone: the round pad on the left runs, hold SHOOT then let go to kick (longer hold = harder shot), PASS passes. Mouse: drag to run, click to shoot</li><li>P or the PAUSE button: pause. M: sound on or off</li></ul>
 <h3>VAR</h3><ul><li>After every goal the VAR checks a replay. A goal can be cancelled if the scoring team made a foul that the referee missed</li><li>After a foul, the VAR checks it: the result is a free kick, a penalty (inside the box) or play on</li></ul>
 <h3>START SCREEN</h3><ul><li>Type your team name and the opponent name, pick the kit colours (or any colour) and the level</li></ul></div><button id="btnCloseHelp">CLOSE (I)</button></div>
   </div>
 </div>
+<div id="touch"><div id="joy"><div id="joyK"></div></div><div class="tb" id="tbPass">PASS</div><div class="tb" id="tbShoot">SHOOT</div></div>
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -558,7 +571,8 @@ cv.addEventListener('pointerdown', e => { down = true; if (G.pointer) G.pointer(
 cv.addEventListener('pointermove', e => { if (G.pointer) G.pointer(gpos(e), down ? 'drag' : 'move'); });
 addEventListener('pointerup', e => { if (down && G.pointer) G.pointer(gpos(e), 'up'); down = false; });
 function resize() {
-  const s = Math.min((innerWidth - 20) / W, (innerHeight - ((document.getElementById('hud') || {}).offsetHeight || 56) - 22) / H);
+  const extra = document.body.classList.contains('tp') ? 164 : 0;
+  const s = Math.min((innerWidth - 20) / W, (innerHeight - extra - ((document.getElementById('hud') || {}).offsetHeight || 56) - 22) / H);
   cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
 }
 addEventListener('resize', resize);
@@ -619,5 +633,37 @@ requestAnimationFrame(t => { last = t; frame(t); });
   addEventListener("mousedown", grab); addEventListener("touchstart", grab); addEventListener("pointerdown", grab, true); setInterval(function () { if (!document.hasFocus()) grab(); }, 1000);
   addEventListener("resize", function () { setTimeout(function () { try { resize(); } catch (x) {} }, 60); });
 })();
-</script></body>
+</script><script id="yh-touch-js">
+(function () {
+  var touchDev = (navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
+  if (!touchDev) return;
+  document.body.classList.add('tc');
+  function layout() { document.body.classList.toggle('tp', innerHeight > innerWidth); try { resize(); } catch (e) {} }
+  layout(); addEventListener('resize', layout); addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  G.pointer = function () {};                                    // taps on the pitch no longer shoot by accident: the buttons do it
+  function unlock() { try { audio(); } catch (e) {} }
+  var joy = document.getElementById('joy'), knob = document.getElementById('joyK'), pid = null, R = 65;
+  function clearDirs() { keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = false; }
+  function move(e) {
+    var r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), len = Math.hypot(dx, dy) || 1, cl = Math.min(len, R * 0.75);
+    knob.style.transform = 'translate(' + (dx / len * cl) + 'px,' + (dy / len * cl) + 'px)';
+    if (len < R * 0.22) { clearDirs(); return; }
+    keys.ArrowLeft = dx < -len * 0.38; keys.ArrowRight = dx > len * 0.38; keys.ArrowUp = dy < -len * 0.38; keys.ArrowDown = dy > len * 0.38;
+  }
+  joy.addEventListener('pointerdown', function (e) { pid = e.pointerId; try { joy.setPointerCapture(pid); } catch (x) {} unlock(); move(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', function (e) { if (e.pointerId === pid) move(e); });
+  function endJoy(e) { if (e.pointerId !== pid) return; pid = null; clearDirs(); knob.style.transform = ''; }
+  joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+  function button(id, down, up) {
+    var b = document.getElementById(id), p = null;
+    b.addEventListener('pointerdown', function (e) { p = e.pointerId; try { b.setPointerCapture(p); } catch (x) {} b.classList.add('on'); unlock(); down(); e.preventDefault(); });
+    function end(e) { if (e.pointerId !== p) return; p = null; b.classList.remove('on'); up(); }
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  }
+  button('tbShoot', function () { keys.Space = true; }, function () { keys.Space = false; });      // hold = charge, let go = shoot (same as the Space bar)
+  button('tbPass', function () { G.keydown({code: 'KeyX'}); }, function () {});
+  document.addEventListener('visibilitychange', function () { clearDirs(); keys.Space = false; });
+})();
+</script>
+</body>
 </html>
