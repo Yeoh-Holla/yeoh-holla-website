@@ -1,5 +1,5 @@
 /* Yeoh Holla AI phone edition - makes the app open instantly and work offline (quiz, games, notes). */
-const CACHE = 'yh-phone-2026-12-15-p2';
+const CACHE = 'yh-phone-2026-12-19-p3';
 const FILES = ['./', 'index.html', 'app.css', 'config.js', 'sense.js', 'app.js', 'more.js', 'alarms.js', 'bible.js', 'class.js', 'files.js', 'debate.js', 'apps.js', 'manifest.webmanifest', 'data/quiz.json', 'img/logo.png', 'img/hero.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/favicon.png',
   'games/snake.html', 'games/space_soldiers.html', 'games/street_racer.html', 'games/football.html', 'games/blocks.html', 'games/memory_match.html', 'games/beat_tap.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
