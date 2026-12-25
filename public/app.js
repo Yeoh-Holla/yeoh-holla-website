@@ -668,6 +668,28 @@ window.addEventListener('load', () => {
 
 /* Android app only: the offline brain built into the APK */
 if (window.YHNative) {
+  window.SpeechSynthesisUtterance = window.SpeechSynthesisUtterance || function (t) { this.text = t; };
+  const voice = {speak: u => YHNative.speak(u.text, u.pitch || 0.8), cancel: () => YHNative.hush(), getVoices: () => []};
+  Object.defineProperty(window, 'speechSynthesis', {configurable: true, value: voice});
+  window.SpeechRecognition = window.webkitSpeechRecognition = function () {
+    this.start = () => {
+      window.yhHeard = (text, error) => {
+        if (error) this.onerror && this.onerror({error});
+        else if (text) this.onresult && this.onresult({results: [Object.assign([{transcript: text}], {isFinal: true})]});
+        this.onend && this.onend();
+      };
+      YHNative.listen(this.lang || 'en-US');
+    };
+    this.stop = this.abort = () => {};
+  };
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (!this.download || !/^(blob|data):/.test(this.href)) return click.call(this);
+    const name = this.download;
+    fetch(this.href).then(r => r.blob()).then(b => { const f = new FileReader(); f.onload = () => YHNative.save(name, b.type.split(';')[0] || 'application/octet-stream', String(f.result).split(',')[1]); f.readAsDataURL(b); });
+  };
+  const openWindow = window.open.bind(window);
+  window.open = (u, ...rest) => /chichewa-bible/.test(u) ? YHNative.bible() : openWindow(u, ...rest);
   const web = providers;
   providers = () => {
     const native = {name: 'Offline (built in)', run: async function* (msgs) {
