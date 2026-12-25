@@ -247,7 +247,7 @@ function addMsg(text, who, brain) {
 function setBody(el, text) { const first = el.querySelector('small.br'); el.textContent = ''; if (first) el.appendChild(first); el.appendChild(document.createTextNode(text)); $('msgs').scrollTop = 1e9; }
 function speak(text) {
   if (replyMode === 'text' || (replyMode === 'auto' && !viaVoice) || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').slice(0, 900)); u.lang = LS.get('lang', 'en-US'); speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').slice(0, 900)); u.lang = LS.get('lang', 'en-US'); maleVoice(u); speechSynthesis.speak(u); } catch (e) { /* ignore */ }
 }
 function quickReply(text) {
   const t = text.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(), c = callName() ? ' ' + callName() : '';
@@ -629,3 +629,39 @@ function init() {
   const h = location.hash.replace('#', ''); show(PAGES.includes(h) ? h : 'home');
 }
 init();
+
+/* one male voice: choose a male voice if this device has one, otherwise lower the pitch */
+function maleVoice(u) {
+  const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  const m = en.find(v => /\bmale\b|david|daniel|george|mark|guy|ryan|james|-x-(iom|iob|iol|tpd|rjs|gbd)/i.test(v.name));
+  if (m) { u.voice = m; u.lang = m.lang; u.pitch = 0.9; } else u.pitch = 0.6;
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+/* pages built by later files (Class and others) stayed blank when the app reopened on them: show again */
+window.addEventListener('load', () => { const h = location.hash.replace('#', '') || 'home'; if (h !== 'game') show(h); });
+
+/* saved chats, delete all notes, Chichewa Bible */
+window.addEventListener('load', () => {
+  const all = () => LS.get('chats', []);
+  let id = LS.get('chatId', 0) || Date.now(); LS.set('chatId', id);
+  const keep = () => {
+    const first = hist.find(m => m.role === 'user'); if (!first) return;
+    const list = all().filter(c => c.id !== id);
+    list.unshift({id, title: String(first.content).slice(0, 40), hist: hist.slice(-60)});
+    LS.set('chats', list.slice(0, 40));
+  };
+  const open = c => { id = c ? c.id : Date.now(); LS.set('chatId', id); hist = c ? c.hist.slice() : []; lastPhoto = null; saveHist(); $('msgs').innerHTML = ''; restoreChat(); box.style.display = 'none'; };
+  const btn = (text, fn, cls) => { const b = document.createElement('button'); b.className = 'btn mini ' + (cls || ''); b.textContent = text; b.onclick = fn; return b; };
+  const box = document.createElement('div'); box.className = 'card'; box.style.cssText = 'display:none;max-height:45vh;overflow:auto';
+  const list = () => {
+    keep(); box.innerHTML = ''; box.style.display = 'block';
+    all().forEach(c => { const r = document.createElement('div'); r.className = 'row'; r.style.marginBottom = '6px';
+      r.append(btn(c.title, () => open(c)), btn('DELETE', () => { if (!confirm('Delete this chat?')) return; LS.set('chats', all().filter(x => x.id !== c.id)); if (c.id === id) open(); list(); }, 'red')); box.append(r); });
+    box.append(btn('CLOSE', () => box.style.display = 'none'));
+  };
+  const bar = document.createElement('div'); bar.className = 'row'; bar.append(btn('NEW CHAT', () => { keep(); open(); }), btn('MY CHATS', list));
+  $('msgs').before(bar, box);
+  window.addEventListener('pagehide', keep); document.addEventListener('visibilitychange', keep);
+  $('noteList').before(btn('DELETE ALL NOTES', () => { if (confirm('Delete ALL notes? This cannot be undone.')) { LS.set('notes', []); renderNotes(); } }, 'red'));
+  const bp = $('p-bible'); if (bp) bp.prepend(btn('READ CHICHEWA BIBLE (PDF)', () => window.open('data/chichewa-bible.pdf', '_blank')));
+});
