@@ -80,6 +80,8 @@ body.tp #app{padding-bottom:164px}
 <h3>START SCREEN</h3><ul><li>Type your team name and the opponent name, pick the kit colours (or any colour) and the level</li></ul></div><button id="btnCloseHelp">CLOSE (I)</button></div>
   </div>
 </div>
+<style>body.tc:not(.play) #touch{display:none}#touch{height:230px}#tbShoot{right:16px!important;left:auto!important;bottom:96px!important}#tbPass{right:124px!important;left:auto!important;bottom:30px!important}</style>
+<script>setInterval(function(){try{document.body.classList.toggle("play",state==="playing")}catch(e){}},200)</script>
 <div id="touch"><div id="joy"><div id="joyK"></div></div><div class="tb" id="tbPass">PASS</div><div class="tb" id="tbShoot">SHOOT</div></div>
 <script>
 const $ = id => document.getElementById(id);
