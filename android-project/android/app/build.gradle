@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.yeohholla.ai'
+    compileSdk 34
+    defaultConfig { applicationId 'com.yeohholla.ai'; minSdk 26; targetSdk 34; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()); versionName '1.0'; ndk { abiFilters 'arm64-v8a' } }
+    defaultConfig { resValue 'string', 'site_url', System.getenv('SITE_URL') }
+    signingConfigs { yh { storeFile file('../yh.p12'); storeType 'pkcs12'; storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias 'yh'; keyPassword System.getenv('KEYSTORE_PASSWORD') } }
+    buildTypes { release { signingConfig signingConfigs.yh } }
+    lint { checkReleaseBuilds false }
+    sourceSets { main { assets.srcDirs = ['src/main/assets', '../../public/phone'] } }
+    androidResources { noCompress 'task' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'com.google.mediapipe:tasks-genai:0.10.21'
+}
