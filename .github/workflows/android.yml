@@ -9,19 +9,29 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Unpack the Android project
+        run: |
+          if [ -f android-project.zip ]; then rm -rf android; unzip -q android-project.zip; fi
+          test -f android/settings.gradle || { echo "::error::Upload android-project.zip to the front page of the repository"; exit 1; }
+          test -f public/phone/app.js || { echo "::error::public/phone/app.js is missing"; exit 1; }
       - name: Add the offline brain and the icon
         run: |
           mkdir -p android/app/src/main/assets android/app/src/main/res/mipmap-xxxhdpi
           cp public/phone/img/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           curl -L --fail --retry 3 -o android/app/src/main/assets/model.task https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task
       - name: Sign and build
+        shell: bash
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          test -n "$SITE_URL" || { echo "Add the SITE_URL variable"; exit 1; }
+          test -n "$SITE_URL" || { echo "::error::Add the SITE_URL variable"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > android/yh.p12
-          gradle -p android assembleRelease
+          gradle -p android assembleRelease 2>&1 | tee build.log
+      - name: Show the error on the summary page
+        if: failure()
+        run: |
+          if [ -f build.log ]; then grep -E "error:|What went wrong|^> |Exception:" -A2 build.log | head -40 > short.log || true; echo "::error::$(sed 's/%/%25/g' short.log | awk '{printf "%s%%0A", $0}')"; fi
       - uses: actions/upload-artifact@v4
         with: { name: YeohHollaAI-apk, path: android/app/build/outputs/apk/release/app-release.apk }
