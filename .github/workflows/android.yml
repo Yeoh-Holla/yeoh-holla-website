@@ -1,0 +1,27 @@
+name: Build Android app
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Add the offline brain and the icon
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res/mipmap-xxxhdpi
+          cp public/phone/img/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          curl -L --fail --retry 3 -o android/app/src/main/assets/model.task https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task
+      - name: Sign and build
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$SITE_URL" || { echo "Add the SITE_URL variable"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > android/yh.p12
+          gradle -p android assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: YeohHollaAI-apk, path: android/app/build/outputs/apk/release/app-release.apk }
